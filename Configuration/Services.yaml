@@ -8,6 +8,8 @@ services:
     resource: '../Classes/*'
     exclude:
       - '../Classes/Domain/Model/*'
+      - '../Classes/Form/*'
+      - '../Classes/Controller/Backend/MigrationController.php'
       - '../Classes/Domain/Repository/*'
 
   # Repositories: enabled autowiring for DI since controllers inject them via constructor
@@ -27,3 +29,15 @@ services:
     public: true
     tags:
       - name: routing.aspect
+
+  nkfire\RescueReports\Compatibility\Schema:
+    tags:
+      - name: event.listener
+        identifier: 'rescue-reports/schema'
+        event: TYPO3\CMS\Core\Database\Event\AlterTableDefinitionStatementsEvent
+
+  nkfire\RescueReports\Controller\EventController:
+    public: true
+
+  nkfire\RescueReports\Utility\CompactListBuilder:
+    public: true

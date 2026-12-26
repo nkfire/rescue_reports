@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace nkfire\RescueReports\Domain\Repository;
 
-use Doctrine\DBAL\ArrayParameterType;
+use nkfire\RescueReports\Compatibility\Database;
 use nkfire\RescueReports\Service\ChartBuilder;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use nkfire\RescueReports\Service\EventDuration;
@@ -29,7 +29,7 @@ class EventRepository extends Repository
     private function storageConstraint(QueryBuilder $qb): string
     {
         $ids = $this->storageIds();
-        return $ids ? $qb->expr()->in('e.pid', $qb->createNamedParameter($ids, ArrayParameterType::INTEGER)) : '1=1';
+        return $ids ? $qb->expr()->in('e.pid', $qb->createNamedParameter($ids, Database::integerArray())) : '1=1';
     }
 
     /**
@@ -105,7 +105,7 @@ class EventRepository extends Repository
         }
 
         if (!empty($constraints)) {
-            $query->matching($query->logicalAnd(...$constraints));
+            $query->matching(count($constraints) === 1 ? $constraints[0] : $query->logicalAnd(...$constraints));
         }
 
         if ($limit > 0) {
@@ -247,7 +247,7 @@ class EventRepository extends Repository
                     }
                 }
                 if ($matches) {
-                    $terms[] = $queryBuilder->expr()->in('e.uid', $queryBuilder->createNamedParameter($matches, ArrayParameterType::INTEGER));
+                    $terms[] = $queryBuilder->expr()->in('e.uid', $queryBuilder->createNamedParameter($matches, Database::integerArray()));
                 }
             }
             $queryBuilder->andWhere($queryBuilder->expr()->or(...$terms));
@@ -297,7 +297,7 @@ class EventRepository extends Repository
             return "CAST(EXTRACT(YEAR FROM $field) AS INTEGER)";
         }
 
-        if ($platform instanceof AbstractMySQLPlatform) {
+        if ($platform instanceof AbstractMySQLPlatform || $platform instanceof \Doctrine\DBAL\Platforms\MySqlPlatform) {
             return "YEAR($field)";
         }
 
@@ -314,7 +314,7 @@ class EventRepository extends Repository
             return "CAST(EXTRACT(MONTH FROM $field) AS INTEGER)";
         }
 
-        if ($platform instanceof AbstractMySQLPlatform) {
+        if ($platform instanceof AbstractMySQLPlatform || $platform instanceof \Doctrine\DBAL\Platforms\MySqlPlatform) {
             return "MONTH($field)";
         }
 
@@ -346,12 +346,12 @@ class EventRepository extends Repository
                 $this->storageConstraint($qb),
                 'e.deleted = 0',
                 'e.hidden = 0',
-                $stations ? $qb->expr()->in('mm.uid_foreign', $qb->createNamedParameter($stations, ArrayParameterType::INTEGER)) : '1=1',
+                $stations ? $qb->expr()->in('mm.uid_foreign', $qb->createNamedParameter($stations, Database::integerArray())) : '1=1',
                 $qb->expr()->gte('e.start', $qb->createNamedParameter(min($years) . '-01-01 00:00:00')),
                 $qb->expr()->lt('e.start', $qb->createNamedParameter((max($years) + 1) . '-01-01 00:00:00'))
             )
             ->orderBy('e.start', 'ASC')->addOrderBy('e.uid', 'ASC');
-        return EventNumberService::index($qb->executeQuery()->iterateAssociative());
+        return EventNumberService::index(Database::rows($qb->executeQuery()));
     }
 
     /**
@@ -438,10 +438,10 @@ class EventRepository extends Repository
      *   ...
      * ]
      */
-    public function getYearlyStatistics(int $stationUid = 0, int $maxYears = 0): array
+    public function getYearlyStatistics(int $stationUid = 0, int $maxYears = 0, bool $includeLongestOperation = false, bool $includeShortestOperation = false): array
     {
         $rows = $this->getEffectiveStatisticsRows($stationUid, $maxYears);
-        return \nkfire\RescueReports\Service\StatisticsService::yearly($rows, $maxYears);
+        return \nkfire\RescueReports\Service\StatisticsService::yearly($rows, $maxYears, $includeLongestOperation, $includeShortestOperation);
     }
 
     /**
@@ -607,6 +607,7 @@ class EventRepository extends Repository
             'e.uid',
             'e.start',
             'e.end',
+            'e.title',
             'e.enable_keyword_escalation',
             'type_t.uid AS type_uid',
             'type_t.title AS type_title',
@@ -667,6 +668,90 @@ class EventRepository extends Repository
                 $qb->andWhere($qb->expr()->gte('e.start', $qb->createNamedParameter(min($years) . '-01-01 00:00:00')));
             }
         }
-        return $qb->executeQuery()->iterateAssociative();
+        return Database::rows($qb->executeQuery());
+    }
+
+    /**
+     * @param int[] $stationUids
+     * @return array{year:int,stations:array<int,array{count:int,durationSeconds:int,duration:string}>,totalDurationSeconds:int,totalDuration:string}
+     */
+    public function getStationYearOverview(array $stationUids, int $year): array
+    {
+        $stationUids = array_values(array_filter(
+            array_map('intval', $stationUids),
+            static function (int $stationUid): bool {
+                return $stationUid > 0;
+            }
+        ));
+
+        $stations = [];
+        foreach ($stationUids as $stationUid) {
+            $stations[$stationUid] = ['count' => 0, 'durationSeconds' => 0, 'duration' => '—'];
+        }
+
+        if ($stations === [] || $year <= 0) {
+            return [
+                'year' => $year,
+                'stations' => $stations,
+                'totalDurationSeconds' => 0,
+                'totalDuration' => '—',
+            ];
+        }
+
+        $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)
+            ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
+        $yearStart = sprintf('%d-01-01 00:00:00', $year);
+        $nextYearStart = sprintf('%d-01-01 00:00:00', $year + 1);
+
+        $queryBuilder
+            ->select('e.uid AS event_uid', 'e.start', 'e.end', 'smm.uid_foreign AS station_uid')
+            ->from('tx_rescuereports_domain_model_event', 'e')
+            ->innerJoin('e', 'tx_rescuereports_event_station_mm', 'smm', 'e.uid = smm.uid_local')
+            ->where(
+                $this->storageConstraint($queryBuilder),
+                $queryBuilder->expr()->eq('e.deleted', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
+                $queryBuilder->expr()->eq('e.hidden', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
+                $queryBuilder->expr()->gte('e.start', $queryBuilder->createNamedParameter($yearStart)),
+                $queryBuilder->expr()->lt('e.start', $queryBuilder->createNamedParameter($nextYearStart))
+            );
+
+        $stationConstraints = [];
+        foreach ($stationUids as $stationUid) {
+            $stationConstraints[] = $queryBuilder->expr()->eq(
+                'smm.uid_foreign',
+                $queryBuilder->createNamedParameter($stationUid, ParameterType::INTEGER)
+            );
+        }
+        $queryBuilder->andWhere($queryBuilder->expr()->or(...$stationConstraints));
+
+        $seenEvents = [];
+        foreach ($queryBuilder->executeQuery()->fetchAllAssociative() as $row) {
+            $stationUid = (int)($row['station_uid'] ?? 0);
+            $eventUid = (int)($row['event_uid'] ?? 0);
+            if ($stationUid <= 0 || $eventUid <= 0 || !isset($stations[$stationUid]) || isset($seenEvents[$stationUid][$eventUid])) {
+                continue;
+            }
+
+            $seenEvents[$stationUid][$eventUid] = true;
+            $stations[$stationUid]['count']++;
+            $durationSeconds = EventDuration::seconds($row['start'] ?? null, $row['end'] ?? null);
+            if ($durationSeconds !== null) {
+                $stations[$stationUid]['durationSeconds'] += $durationSeconds;
+            }
+        }
+
+        $totalDurationSeconds = 0;
+        foreach ($stations as &$station) {
+            $station['duration'] = EventDuration::format($station['durationSeconds']);
+            $totalDurationSeconds += $station['durationSeconds'];
+        }
+        unset($station);
+
+        return [
+            'year' => $year,
+            'stations' => $stations,
+            'totalDurationSeconds' => $totalDurationSeconds,
+            'totalDuration' => EventDuration::format($totalDurationSeconds),
+        ];
     }
 }

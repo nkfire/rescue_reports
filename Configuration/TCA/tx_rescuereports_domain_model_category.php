@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+if (\nkfire\RescueReports\Compatibility\Core::isV11()) {
+    return require __DIR__ . '/../Legacy11/TCA/tx_rescuereports_domain_model_category.php';
+}
+
 return [
     'ctrl' => [
         'title'                    => 'Einsatz-Kategorie',

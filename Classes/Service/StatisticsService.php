@@ -6,9 +6,9 @@ namespace nkfire\RescueReports\Service;
 final class StatisticsService
 {
     /** Input sorted by descending year. Count each incident only once. */
-    public static function yearly(iterable $rows, int $maxYears = 0): array
+    public static function yearly(iterable $rows, int $maxYears = 0, bool $longest = false, bool $shortest = false): array
     {
-        $raw = $seen = [];
+        $raw = $seen = $extremes = [];
         $typeCountsByYearAndCategory = [];
 
         foreach ($rows as $row) {
@@ -48,6 +48,22 @@ final class StatisticsService
                 $raw[$year][$categoryUid]['duration_count']++;
             }
 
+            if (($longest || $shortest) && $durationSeconds > 0) {
+                $entry = [
+                    'uid' => (int)$row['uid'],
+                    'title' => trim((string)($row['title'] ?? '')) ?: 'Ohne Titel',
+                    'date' => date('d.m.Y', strtotime($row['start'])),
+                    'duration' => EventDuration::format($durationSeconds),
+                    'durationSeconds' => $durationSeconds,
+                ];
+                if ($longest && $durationSeconds > ($extremes[$year]['longest']['durationSeconds'] ?? 0)) {
+                    $extremes[$year]['longest'] = $entry;
+                }
+                if ($shortest && $durationSeconds < ($extremes[$year]['shortest']['durationSeconds'] ?? PHP_INT_MAX)) {
+                    $extremes[$year]['shortest'] = $entry;
+                }
+            }
+
             if ($effectiveTypeTitle !== '') {
                 $typeCountsByYearAndCategory[$year][$categoryUid][$effectiveTypeTitle] =
                     ($typeCountsByYearAndCategory[$year][$categoryUid][$effectiveTypeTitle] ?? 0) + 1;
@@ -68,6 +84,8 @@ final class StatisticsService
                 $avgDurationSeconds = $cat['duration_count'] > 0
                     ? (int)round($cat['duration_sum_sec'] / $cat['duration_count'])
                     : null;
+                $cat['total_dur_sec'] = $cat['duration_sum_sec'];
+                $cat['totalDuration'] = EventDuration::format($cat['duration_count'] ? $cat['duration_sum_sec'] : null);
                 $cat['avgDuration'] = EventDuration::format($avgDurationSeconds);
                 $cat['types'] = self::buildTypeStatistics(
                     $typeCountsByYearAndCategory[$year][$cat['uid']] ?? [],
@@ -79,6 +97,7 @@ final class StatisticsService
             $statistics[$year] = [
                 'total' => $total,
                 'categories' => $categories,
+                'durationExtremes' => $extremes[$year] ?? [],
                 'svgPaths' => ChartBuilder::pie($categories, $total),
             ];
         }

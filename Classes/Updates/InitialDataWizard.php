@@ -100,7 +100,9 @@ final class InitialDataWizard implements UpgradeWizardInterface
             $connection = GeneralUtility::makeInstance(ConnectionPool::class)
                 ->getConnectionForTable($tableName);
 
-            return $connection->createSchemaManager()->tablesExist([$tableName]);
+            $schema = method_exists($connection, 'createSchemaManager')
+                ? $connection->createSchemaManager() : $connection->getSchemaManager();
+            return $schema->tablesExist([$tableName]);
         } catch (\Throwable) {
             return false;
         }

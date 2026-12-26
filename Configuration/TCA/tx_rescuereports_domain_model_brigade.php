@@ -2,6 +2,10 @@
 declare(strict_types=1);
 
 // === Configuration/TCA/tx_rescuereports_domain_model_brigade.php ===
+if (\nkfire\RescueReports\Compatibility\Core::isV11()) {
+    return require __DIR__ . '/../Legacy11/TCA/tx_rescuereports_domain_model_brigade.php';
+}
+
 return [
     'ctrl' => [
         'title' => 'LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:tx_rescuereports_domain_model_brigade',

@@ -5,6 +5,7 @@ namespace nkfire\RescueReports\Controller;
 use nkfire\RescueReports\Domain\Model\Event;
 use nkfire\RescueReports\Domain\Repository\EventRepository;
 use nkfire\RescueReports\Domain\Repository\StationRepository;
+use nkfire\RescueReports\Utility\CompactListBuilder;
 use Psr\Http\Message\ResponseInterface;
 use TYPO3\CMS\Extbase\Mvc\Controller\ActionController;
 use nkfire\RescueReports\Service\EventFilter;
@@ -19,7 +20,6 @@ class EventController extends ActionController
 {
     protected EventRepository $eventRepository;
     protected StationRepository $stationRepository;
-
     public function __construct(
         EventRepository $eventRepository,
         StationRepository $stationRepository,
@@ -72,6 +72,8 @@ class EventController extends ActionController
         $showStatistics      = (bool)($this->settings['showStatistics'] ?? false);
         $statisticsPosition  = (string)($this->settings['statisticsPosition'] ?? 'below');
         $statisticsYears     = (int)($this->settings['statisticsYears'] ?? 0);
+        $showLongestOperation = (bool)($this->settings['showLongestOperation'] ?? false);
+        $showShortestOperation = (bool)($this->settings['showShortestOperation'] ?? false);
         $enableYearFilter    = (bool)($this->settings['enableYearFilter'] ?? false);
         $enableDateFilter    = (bool)($this->settings['enableDateFilter'] ?? false);
         $showStationFilter   = (bool)($this->settings['showStationFilter'] ?? true);
@@ -168,7 +170,7 @@ class EventController extends ActionController
 
         $statistics = [];
         if ($showStatistics && in_array($templateVariant, ['bootstrap', 'foundation'], true)) {
-            $statistics = $this->eventRepository->getYearlyStatistics($activeStationUid, $statisticsYears);
+            $statistics = $this->eventRepository->getYearlyStatistics($activeStationUid, $selectedYear > 0 ? 0 : $statisticsYears, $showLongestOperation, $showShortestOperation);
             // Wenn ein konkretes Jahr ausgewählt ist, nur dieses Jahr in der Statistik anzeigen
             if ($selectedYear > 0 && !empty($statistics)) {
                 $statistics = array_intersect_key($statistics, [$selectedYear => null]);
@@ -190,8 +192,26 @@ class EventController extends ActionController
         // Block-Statistik nur anzeigen wenn keine Jahresgruppen aktiv (dann erfolgt Inline-Rendering)
         $showBlockStatistics = $showStatistics && empty($eventItemsByYear);
 
+        // Listen-Layout: "compact" (Monatsgruppen, Kategorie-Filter) oder "classic" (bisherige Zeilen).
+        // Standard "compact", auch für bestehende Plugins ohne gespeicherten FlexForm-Wert.
+        $listLayout = \nkfire\RescueReports\Compatibility\Core::isV11() && ($this->settings['listLayout'] ?? '') !== 'classic'
+            ? 'compact' : 'classic';
+        $compactList = [];
+        if ($listLayout === 'compact' && !$cards && in_array($templateVariant, ['bootstrap', 'foundation'], true)) {
+            $compactList = GeneralUtility::makeInstance(CompactListBuilder::class)
+                ->build($eventItems, $statistics, $eventItemsByYear !== []);
+        }
+
+        $statisticsTitle = 'Einsatzstatistik';
+        if ($selectedYear > 0) {
+            $statisticsTitle .= ' ' . $selectedYear;
+        }
+
         $this->view->assignMultiple([
             'events' => $events,
+            'statisticsTitle' => $statisticsTitle,
+            'listLayout' => $listLayout,
+            'compactList' => $compactList,
             'eventItems' => $eventItems,
             'eventItemsByYear' => $eventItemsByYear,
             'stations' => $stations,
@@ -296,12 +316,29 @@ class EventController extends ActionController
     {
         $defaultStationUid = (int)($this->settings['station'] ?? 0);
         $stations = $this->stationRepository->findPrimaryBrigadeStations();
+        $allowedStationUids = [];
+        foreach ($stations as $stationRecord) {
+            $allowedStationUids[] = (int)$stationRecord->getUid();
+        }
+
         $stationUid = $this->resolveStation($stations, $station, $defaultStationUid);
 
         $statisticsYears  = (int)($this->settings['statisticsYears'] ?? 0);
         $showMonthlyChart = (bool)($this->settings['showMonthlyChart'] ?? true);
         $showStationFilter = (bool)($this->settings['showStationFilter'] ?? true);
-        $statistics       = $this->eventRepository->getYearlyStatistics($stationUid, $statisticsYears);
+        $showCategoryStatistics = (bool)($this->settings['showCategoryStatistics'] ?? true);
+        $showLongestOperation = (bool)($this->settings['showLongestOperation'] ?? false);
+        $showShortestOperation = (bool)($this->settings['showShortestOperation'] ?? false);
+        $showStationYearOverview = (bool)($this->settings['showStationYearOverview'] ?? false);
+        $needsYearlyStatistics = $showCategoryStatistics || $showLongestOperation || $showShortestOperation;
+        $statistics = $needsYearlyStatistics
+            ? $this->eventRepository->getYearlyStatistics(
+                $stationUid,
+                $statisticsYears,
+                $showLongestOperation,
+                $showShortestOperation
+            )
+            : [];
         $monthlyStatistics = $showMonthlyChart
             ? $this->eventRepository->getMonthlyStatistics($stationUid, $statisticsYears)
             : [];
@@ -313,16 +350,42 @@ class EventController extends ActionController
                 $stationName = $station->getName();
             }
         }
+        $statisticsTitleYear = count($statistics) === 1 ? (string)array_key_first($statistics) : '';
 
-        if (!empty($statistics)) {
+        if (!empty($statistics) || $showStationYearOverview || $showMonthlyChart) {
             $this->registerStatisticsAssets($statistics);
+        }
+
+        $stationYearOverview = [];
+        if ($showStationYearOverview) {
+            $stationYearOverview = $this->eventRepository->getStationYearOverview(
+                $allowedStationUids,
+                (int)date('Y')
+            );
+            $stationYearOverview['rows'] = [];
+            foreach ($stations as $stationRecord) {
+                $stationRecordUid = (int)$stationRecord->getUid();
+                $stationData = $stationYearOverview['stations'][$stationRecordUid] ?? [
+                    'count' => 0,
+                    'duration' => '—',
+                ];
+                $stationYearOverview['rows'][] = [
+                    'name' => $stationRecord->getName(),
+                    'count' => $stationData['count'],
+                    'duration' => $stationData['duration'],
+                ];
+            }
         }
 
         $this->view->assignMultiple([
             'statistics'        => $statistics,
             'monthlyStatistics' => $monthlyStatistics,
             'showMonthlyChart'  => $showMonthlyChart,
+            'showCategoryStatistics' => $showCategoryStatistics,
+            'showStationYearOverview' => $showStationYearOverview,
+            'stationYearOverview' => $stationYearOverview,
             'stationName'       => $stationName,
+            'statisticsTitleYear' => $statisticsTitleYear,
             'stationUid'        => $stationUid,
             'activeStationUid'  => $stationUid,
             'stations'          => $stations,
@@ -350,7 +413,7 @@ class EventController extends ActionController
 
         $defaultStationUid = (int)($this->settings['defaultStation'] ?? 0);
         $selectedStationUid = $this->normalizeRecordUid($station);
-        $activeStationUid = $selectedStationUid > 0 ? $selectedStationUid : $defaultStationUid;
+        $activeStationUid = $station === null || $station === '' ? $defaultStationUid : $selectedStationUid;
 
         $item = $this->numbers->items([$event], $activeStationUid)[0];
         $displayNumber = $item['number'];
@@ -455,7 +518,9 @@ class EventController extends ActionController
         $assetCollector = GeneralUtility::makeInstance(AssetCollector::class);
         $assetCollector->addStyleSheet(
             'rescueStatistics',
-            'EXT:rescue_reports/Resources/Public/Css/statistics.css'
+            \nkfire\RescueReports\Compatibility\Core::isV11()
+                ? 'EXT:rescue_reports/Resources/Public/Css/Legacy11/statistics.css'
+                : 'EXT:rescue_reports/Resources/Public/Css/statistics.css'
         );
         $assetCollector->addJavaScript(
             'rescueStatisticsPieTooltip',

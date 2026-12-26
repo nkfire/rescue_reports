@@ -13,7 +13,12 @@ ExtensionManagementUtility::addStaticFile(
 
 // TYPO3 13+ loads Configuration/page.tsconfig automatically. TYPO3 12 does
 // not, so register the same configuration explicitly there.
-if ((new Typo3Version())->getMajorVersion() < 13) {
+if (\nkfire\RescueReports\Compatibility\Core::isV11()) {
+    ExtensionManagementUtility::allowTableOnStandardPages('tx_rescuereports_domain_model_event');
+    ExtensionManagementUtility::addPageTSConfig(
+        "@import 'EXT:rescue_reports/Configuration/Legacy11/TSconfig/NewContentElementWizard.tsconfig'"
+    );
+} elseif ((new Typo3Version())->getMajorVersion() < 13) {
     ExtensionManagementUtility::addPageTSConfig(
         "@import 'EXT:rescue_reports/Configuration/page.tsconfig'"
     );

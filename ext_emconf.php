@@ -5,12 +5,12 @@ $EM_CONF[$_EXTKEY] = [
     'category' => 'plugin',
     'author' => 'Norbert Külz',
     'author_email' => 'sportline105@googlemail.com',
-    'state' => 'stable',
+    'state' => 'alpha',
     'clearCacheOnLoad' => 1,
-    'version' => '1.3.0',
+    'version' => '1.4.0',
     'constraints' => [
         'depends' => [
-            'typo3' => '12.4.20-14.99.99',
+            'typo3' => '11.5.0-14.99.99',
             'php' => '8.2.0-8.99.99'
         ],
         'conflicts' => [],

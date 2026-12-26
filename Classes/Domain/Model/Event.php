@@ -29,13 +29,13 @@ class Event extends AbstractEntity
      */
     protected ObjectStorage $stations;
 
-    /** @var ObjectStorage<FileReference> */
+    /** @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\TYPO3\CMS\Extbase\Domain\Model\FileReference> */
     protected ObjectStorage $images;
 
-    /** @var ObjectStorage<Type> */
+    /** @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Type> */
     protected ObjectStorage $types;
 
-    /** @var ObjectStorage<Type> */
+    /** @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Type> */
     protected ObjectStorage $keywordEscalation;
 
     protected bool $enableKeywordEscalation = false;
@@ -286,6 +286,11 @@ class Event extends AbstractEntity
     public function hasKeywordEscalation(): bool
     {
         return $this->enableKeywordEscalation && $this->getKeywordEscalation()->count() > 0;
+    }
+
+    public function getEnableKeywordEscalation(): bool
+    {
+        return $this->enableKeywordEscalation;
     }
 
     public function isEnableKeywordEscalation(): bool

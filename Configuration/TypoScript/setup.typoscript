@@ -15,14 +15,18 @@ plugin.tx_rescuereports_eventlist {
   }
 }
 
+[rescueReportsV11]
+@import 'EXT:rescue_reports/Configuration/Legacy11/setup.typoscript'
+[END]
+[rescueReportsV11 == false]
+page.includeCSS.rescueReports = EXT:rescue_reports/Resources/Public/Css/rescue_reports.css
+page.includeCSS.rescueReportsCards = EXT:rescue_reports/Resources/Public/Css/cards.css
+[END]
+
 plugin.tx_rescuereports_sidebar < plugin.tx_rescuereports_eventlist
 plugin.tx_rescuereports_cards < plugin.tx_rescuereports_eventlist
 plugin.tx_rescuereports_statistics < plugin.tx_rescuereports_eventlist
 plugin.tx_rescuereports_rss < plugin.tx_rescuereports_eventlist
-
-page.includeCSS.rescueReports = EXT:rescue_reports/Resources/Public/Css/rescue_reports.css
-page.includeCSS.rescueReportsCards = EXT:rescue_reports/Resources/Public/Css/cards.css
-
 
 # RSS-Feed-Seitentyp: seite?type=100 liefert reines XML ohne HTML-Rahmen
 rescueReportsRss = PAGE
@@ -43,3 +47,7 @@ rescueReportsRss {
         }
     }
 }
+
+[rescueReportsV11]
+rescueReportsRss.10.select.where = colPos = 0 AND list_type = 'rescuereports_rss'
+[END]

@@ -296,7 +296,3 @@ CREATE TABLE tx_rescuereports_domain_model_snippet (
   cruser_id int(11) DEFAULT '0' NOT NULL,
   PRIMARY KEY (uid)
 );
-
-CREATE TABLE sys_file_reference (
-  tx_rescuereports_credit varchar(255) DEFAULT '' NOT NULL
-);

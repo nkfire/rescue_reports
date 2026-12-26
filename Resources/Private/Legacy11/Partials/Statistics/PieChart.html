@@ -1,0 +1,128 @@
+<f:if condition="{title}">
+    <h2 class="rescue-statistics__heading">{title}</h2>
+</f:if>
+<div class="rescue-statistics">
+    <f:if condition="{statistics}">
+        <f:then>
+            <f:for each="{statistics}" as="yearData" key="year">
+                <div class="rescue-statistics__year">
+                    <h3 class="rescue-statistics__year-title">
+                        <f:if condition="{hideYearInSummary}">
+                            <f:then>
+                                <span class="rescue-statistics__total" style="margin-left:0;">{yearData.total} Einsätze gesamt</span>
+                                <f:if condition="{yearData.yearTotalDuration}">
+                                    <span class="rescue-statistics__total">— Gesamtdauer: {yearData.yearTotalDuration}</span>
+                                </f:if>
+                            </f:then>
+                            <f:else>
+                                {year}
+                                <span class="rescue-statistics__total">{yearData.total} Einsätze gesamt</span>
+                                <f:if condition="{yearData.yearTotalDuration}">
+                                    <span class="rescue-statistics__total">— Gesamtdauer: {yearData.yearTotalDuration}</span>
+                                </f:if>
+                            </f:else>
+                        </f:if>
+                    </h3>
+                    <div class="rescue-statistics__layout">
+                        <div class="rescue-statistics__chart-wrap">
+                            <div class="pie-wrap">
+                                <svg viewBox="0 0 220 220" width="220" height="220" xmlns="http://www.w3.org/2000/svg">
+                                    <f:for each="{yearData.svgPaths}" as="slice">
+                                        <f:if condition="{slice.type} == 'circle'">
+                                            <f:then>
+                                            <circle cx="110" cy="110" r="100" fill="{slice.color}" class="pie-slice pie-slice--{slice.categoryUid}" data-category-uid="{slice.categoryUid}">
+                                                <noscript><title>{slice.title}: {slice.count} Einsätze ({slice.percent} %)</title></noscript>
+                                            </circle>
+                                            </f:then>
+                                            <f:else>
+                                                <path d="{slice.d}" fill="{slice.color}" class="pie-slice pie-slice--{slice.categoryUid}" data-category-uid="{slice.categoryUid}">
+                                                    <noscript><title>{slice.title}: {slice.count} Einsätze ({slice.percent} %)</title></noscript>
+                                                </path>
+                                            </f:else>
+                                        </f:if>
+                                    </f:for>
+                                </svg>
+                                <f:for each="{yearData.categories}" as="cat">
+                                    <div class="pie-tooltip pie-tooltip--{cat.uid}" data-category-uid="{cat.uid}">
+                                        <strong>{cat.title}</strong>
+                                        <f:if condition="{cat.types}">
+                                            <ul class="pie-tooltip__types">
+                                                <f:for each="{cat.types}" as="typeItem">
+                                                    <li>
+                                                        {typeItem.title}
+                                                        ({typeItem.count}
+                                                        ·
+                                                        <f:format.number decimals="1" decimalSeparator="," thousandsSeparator=".">{typeItem.percent}</f:format.number>
+                                                        %)
+                                                    </li>
+                                                </f:for>
+                                            </ul>
+                                        </f:if>
+                                        <span class="pie-tooltip__meta">{cat.count} Einsätze · {cat.percent} % · Dauer: {cat.totalDuration}</span>
+                                    </div>
+                                </f:for>
+                            </div>
+                        </div>
+                        <div class="rescue-statistics__table-wrap">
+                            <table class="rescue-statistics__table rescue-statistics__table--categories">
+                                <thead>
+                                    <tr>
+                                        <th></th>
+                                        <th><f:translate key="LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:statistics.category" /></th>
+                                        <th class="rescue-statistics__num"><f:translate key="LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:statistics.count" /></th>
+                                        <th class="rescue-statistics__num"><f:translate key="LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:statistics.share" /></th>
+                                        <th class="rescue-statistics__num">Ø Dauer</th>
+                                        <th class="rescue-statistics__num">Gesamtdauer</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <f:for each="{yearData.categories}" as="cat">
+                                        <tr>
+                                            <td class="rescue-statistics__cell-dot"><span class="rescue-statistics__dot" style="background:{cat.color}"></span></td>
+                                            <td class="rescue-statistics__cell-name">{cat.title}</td>
+                                            <td class="rescue-statistics__num rescue-statistics__cell-count">{cat.count}</td>
+                                            <td class="rescue-statistics__num rescue-statistics__cell-share">{cat.percent} %</td>
+                                            <td class="rescue-statistics__num rescue-statistics__cell-avg" data-label="Ø">{cat.avgDuration}</td>
+                                            <td class="rescue-statistics__num rescue-statistics__cell-sum" data-label="gesamt">{cat.totalDuration}</td>
+                                        </tr>
+                                    </f:for>
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="2" class="rescue-statistics__cell-name"><strong><f:translate key="LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:statistics.total" /></strong></td>
+                                        <td class="rescue-statistics__num rescue-statistics__cell-count"><strong>{yearData.total}</strong></td>
+                                        <td class="rescue-statistics__num rescue-statistics__cell-share"><strong>100 %</strong></td>
+                                        <td class="rescue-statistics__num rescue-statistics__cell-avg rescue-statistics__cell-empty">—</td>
+                                        <td class="rescue-statistics__num rescue-statistics__cell-sum" data-label="gesamt"><strong>{yearData.yearTotalDuration}</strong></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                    <f:if condition="{yearData.durationExtremes}">
+                        <dl class="rescue-statistics__extremes">
+                            <f:if condition="{yearData.durationExtremes.shortest}">
+                                <div>
+                                    <dt>Kürzester Einsatz</dt>
+                                    <dd>{yearData.durationExtremes.shortest.title} <span>({yearData.durationExtremes.shortest.date}, {yearData.durationExtremes.shortest.duration})</span></dd>
+                                </div>
+                            </f:if>
+                            <f:if condition="{yearData.durationExtremes.longest}">
+                                <div>
+                                    <dt>Längster Einsatz</dt>
+                                    <dd>{yearData.durationExtremes.longest.title} <span>({yearData.durationExtremes.longest.date}, {yearData.durationExtremes.longest.duration})</span></dd>
+                                </div>
+                            </f:if>
+                        </dl>
+                    </f:if>
+                    <f:if condition="{yearData.yearCompare}">
+                        <p class="rescue-statistics__compare">Im Vergleich zum Vorjahr: {yearData.yearCompare}</p>
+                    </f:if>
+                </div>
+            </f:for>
+        </f:then>
+        <f:else>
+            <p class="rescue-statistics__empty"><f:translate key="LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:statistics.empty" /></p>
+        </f:else>
+    </f:if>
+</div>

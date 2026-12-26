@@ -42,7 +42,12 @@ class DataHandlerHook
         if ($start !== '') {
             $timestamp = is_numeric($start) ? (int)$start : strtotime($start);
             if ($timestamp !== false) {
-                $slugParts[] = date('Y-m-d', $timestamp);
+                if (\nkfire\RescueReports\Compatibility\Core::isV11()) {
+                    $slugParts[] = date('m', $timestamp);
+                    $slugParts[] = date('d', $timestamp);
+                } else {
+                    $slugParts[] = date('Y-m-d', $timestamp);
+                }
             }
         }
 

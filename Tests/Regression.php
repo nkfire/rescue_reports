@@ -15,7 +15,7 @@ foreach (glob(__DIR__ . '/../Classes/Service/*.php') as $file) {
 }
 date_default_timezone_set('Europe/Berlin');
 $tests = 0;
-function checkValue(mixed $actual, mixed $expected, string $test): void
+function checkValue($actual, $expected, string $test): void
 {
     global $tests;
     if ($actual !== $expected) {
@@ -56,4 +56,9 @@ checkValue(array_keys($stats), [2026], 'year limit');
 checkValue(isset($stats[2026]['yearCompare']), true, 'prior year comparison');
 checkValue(count(ChartBuilder::monthly([], [2026], 0)['bars']), 12, 'empty months');
 checkValue(StatisticsService::yearly([]), [], 'empty dataset');
+$extra = StatisticsService::yearly([$event, $b, $c, $bad], 0, true, true);
+checkValue($extra[2026]['durationExtremes']['longest']['uid'], 1, 'longest');
+checkValue($extra[2026]['durationExtremes']['shortest']['uid'], 3, 'shortest');
+checkValue($extra[2026]['categories'][1]['totalDuration'], '1 Std. 20 Min.', 'category total');
+checkValue(isset($stats[2026]['durationExtremes']['longest']), false, 'optional extremes');
 echo "$tests checks passed\n";

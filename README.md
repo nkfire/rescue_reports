@@ -1,6 +1,12 @@
 # rescue_reports – TYPO3-Extension für Feuerwehr-Einsatzberichte
 
-Detaillierte Einsatzberichte für Feuerwehren und BOS. Die Extension stellt Frontend-Plugins für Einsatzlisten, Statistiken, ein Sidebar-Widget, ein Cards-Content-Element und einen RSS-Feed bereit und unterstützt TYPO3 12 LTS, 13 und 14.
+## 1.4.0 Alpha · Testzweig
+
+Gemeinsamer Quellstand für TYPO3 11.5 und 12.4.20 bis 14.x mit PHP ab 8.2.
+Die bisherige Darstellung bleibt je TYPO3-Version erhalten. Kein stabiles Release.
+
+**Vor dem Test** bitte die [Hinweise zur Zusammenführung](Documentation/Test-1.4.0.md) lesen.
+Die folgende bisherige Anleitung bezieht sich auf den Zweig für TYPO3 12–14.
 
 **Extension-Key:** `rescue_reports`  
 **TYPO3:** 12.4.20 – 14.99  

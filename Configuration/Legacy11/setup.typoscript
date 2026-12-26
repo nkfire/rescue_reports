@@ -1,0 +1,86 @@
+plugin.tx_rescuereports_eventlist.view {
+    templateRootPaths.1 = EXT:rescue_reports/Resources/Private/Legacy11/Templates/
+    partialRootPaths.1 = EXT:rescue_reports/Resources/Private/Legacy11/Partials/
+}
+page.includeCSS.rescueReports = EXT:rescue_reports/Resources/Public/Css/Legacy11/rescue_reports.css
+page.includeCSS.rescueReportsCards = EXT:rescue_reports/Resources/Public/Css/Legacy11/cards.css
+
+page.includeJSFooter.rescueReportsList = EXT:rescue_reports/Resources/Public/Js/list.js
+
+# Plugin rendering definitions
+tt_content.list.20.rescuereports_eventlist = USER
+tt_content.list.20.rescuereports_eventlist {
+    userFunc = TYPO3\CMS\Extbase\Core\Bootstrap->run
+    extensionName = RescueReports
+    pluginName = Eventlist
+    vendorName = nkfire
+    controller = Event
+    action = list
+    switchableControllerActions {
+        Event {
+            1 = list
+            2 = show
+        }
+    }
+}
+
+tt_content.list.20.rescuereports_sidebar = USER
+tt_content.list.20.rescuereports_sidebar {
+    userFunc = TYPO3\CMS\Extbase\Core\Bootstrap->run
+    extensionName = RescueReports
+    pluginName = Sidebar
+    vendorName = nkfire
+    controller = Event
+    action = list
+    switchableControllerActions {
+        Event {
+            1 = list
+        }
+    }
+}
+
+tt_content.list.20.rescuereports_cards = USER
+tt_content.list.20.rescuereports_cards {
+    userFunc = TYPO3\CMS\Extbase\Core\Bootstrap->run
+    extensionName = RescueReports
+    pluginName = Cards
+    vendorName = nkfire
+    controller = Event
+    action = cards
+    switchableControllerActions {
+        Event {
+            1 = cards
+        }
+    }
+}
+
+tt_content.list.20.rescuereports_statistics = USER
+tt_content.list.20.rescuereports_statistics {
+    userFunc = TYPO3\CMS\Extbase\Core\Bootstrap->run
+    extensionName = RescueReports
+    pluginName = Statistics
+    vendorName = nkfire
+    controller = Event
+    action = statistics
+    switchableControllerActions {
+        Event {
+            1 = statistics
+        }
+    }
+}
+
+tt_content.list.20.rescuereports_rss = USER
+tt_content.list.20.rescuereports_rss {
+    userFunc = TYPO3\CMS\Extbase\Core\Bootstrap->run
+    extensionName = RescueReports
+    pluginName = Rss
+    vendorName = nkfire
+    controller = Event
+    action = rss
+    switchableControllerActions {
+        Event {
+            1 = rss
+        }
+    }
+}
+

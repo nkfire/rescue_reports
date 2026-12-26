@@ -7,12 +7,15 @@ use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use nkfire\RescueReports\Controller\EventController;
 
 (static function (): void {
-    $GLOBALS['TYPO3_CONF_VARS']['RTE']['Presets']['rescue_reports'] =
-        'EXT:rescue_reports/Configuration/RTE/RteConfig.yaml';
-    $GLOBALS['TYPO3_CONF_VARS']['RTE']['Presets']['rescue_reports_v2'] =
-        'EXT:rescue_reports/Configuration/RTE/RteConfig.yaml';
-    $GLOBALS['TYPO3_CONF_VARS']['RTE']['Presets']['rescue_reports_v3'] =
-        'EXT:rescue_reports/Configuration/RTE/RteConfig.yaml';
+    $legacy = \nkfire\RescueReports\Compatibility\Core::isV11();
+    $presets = &$GLOBALS['TYPO3_CONF_VARS']['RTE']['Presets'];
+    if ($legacy) {
+        $presets['rescue_reports'] = 'EXT:rescue_reports/Configuration/Legacy11/RTE/RteConfig.yaml';
+    } else {
+        foreach (['rescue_reports', 'rescue_reports_v2', 'rescue_reports_v3'] as $name) {
+            $presets[$name] = 'EXT:rescue_reports/Configuration/RTE/RteConfig.yaml';
+        }
+    }
 
     ExtensionManagementUtility::addTypoScriptSetup('
         config.pageTitleProviders.rescueReportsEvent {
@@ -21,87 +24,23 @@ use nkfire\RescueReports\Controller\EventController;
         }
     ');
 
-    ExtensionUtility::configurePlugin(
-        'RescueReports',
-        'Eventlist',
-        [
-            EventController::class => 'list,show',
-        ],
-        [
-            EventController::class => 'list',
-        ],
-        ExtensionUtility::PLUGIN_TYPE_CONTENT_ELEMENT
-    );
-
-    ExtensionUtility::configurePlugin(
-        'RescueReports',
-        'Statistics',
-        [
-            EventController::class => 'statistics',
-        ],
-        [
-            EventController::class => 'statistics',
-        ],
-        ExtensionUtility::PLUGIN_TYPE_CONTENT_ELEMENT
-    );
-
-    ExtensionUtility::configurePlugin(
-        'RescueReports',
-        'Sidebar',
-        [
-            EventController::class => 'list',
-        ],
-        [],
-        ExtensionUtility::PLUGIN_TYPE_CONTENT_ELEMENT
-    );
-
-    ExtensionUtility::configurePlugin(
-        'RescueReports',
-        'Cards',
-        [
-            EventController::class => 'cards',
-        ],
-        [],
-        ExtensionUtility::PLUGIN_TYPE_CONTENT_ELEMENT
-    );
-
-    ExtensionUtility::configurePlugin(
-        'RescueReports',
-        'Rss',
-        [
-            EventController::class => 'rss',
-        ],
-        [],
-        ExtensionUtility::PLUGIN_TYPE_CONTENT_ELEMENT
-    );
+    foreach ([
+        'Eventlist' => ['list,show', 'list'],
+        'Statistics' => ['statistics', 'statistics'],
+        'Sidebar' => ['list', ''],
+        'Cards' => ['cards', ''],
+        'Rss' => ['rss', ''],
+    ] as $plugin => [$actions, $uncached]) {
+        $arguments = [
+            'RescueReports', $plugin, [EventController::class => $actions],
+            $uncached === '' ? [] : [EventController::class => $uncached],
+        ];
+        if (!$legacy) {
+            $arguments[] = ExtensionUtility::PLUGIN_TYPE_CONTENT_ELEMENT;
+        }
+        ExtensionUtility::configurePlugin(...$arguments);
+    }
 })();
-
-// ---------------------------------------------------------
-// DataHandler Hooks (temporär für TYPO3 13/14 Upgrade)
-// ---------------------------------------------------------
-
-/**
-
- * WICHTIG:
-
- * Diese Hooks stammen aus der v11-Extension und wurden bewusst
- * wieder aktiviert, da die Migration auf PSR-14 Listener aktuell
- * nicht zuverlässig funktioniert (TYPO3 13/14).
- *
- * Aufgaben:
- * 
- * - VehicleNameAutoFill:
- *   Setzt den Fahrzeugnamen automatisch aus dem ausgewählten "car"
- *
- * - DataHandlerHook:
- *   Generiert slug_source für Event-Datensätze (Datum + Typ + Titel),
- *   sodass TYPO3 daraus den finalen Slug erzeugen kann.
- *
- * TODO:
-
- * Perspektivisch Migration auf PSR-14 Events prüfen,
- * sobald ein stabiler 1:1-Ersatz möglich ist.
- */
 
 // Fahrzeugname automatisch setzen
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['t3lib/class.t3lib_tcemain.php']['processDatamapClass'][] =
@@ -114,3 +53,23 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['t3lib/class.t3lib_tcemain.php']['proc
 // Custom Routing Aspect für Station-Prefix (case-insensitive, nur Primary Brigade)
 $GLOBALS['TYPO3_CONF_VARS']['SYS']['routing']['aspects']['StationPrefixAspect'] =
     \nkfire\RescueReports\Routing\StationPrefixAspect::class;
+
+
+if (\nkfire\RescueReports\Compatibility\Core::isV11()) {
+    $GLOBALS['TYPO3_CONF_VARS']['SYS']['formEngine']['nodeRegistry'][] = [
+        'nodeName' => 'eventVehicleAssignment',
+        'priority' => 40,
+        'class' => \nkfire\RescueReports\Form\Element\EventVehicleAssignmentElement::class,
+    ];
+
+    $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['rescueReportsInitialData'] =
+        \nkfire\RescueReports\Updates\InitialDataWizard::class;
+
+    // TextSnippets Modal CSS laden
+    $GLOBALS['TYPO3_CONF_VARS']['BE']['stylesheets']['rescue_reports_textsnippets'] =
+        'EXT:rescue_reports/Resources/Public/Css/textsnippets-modal-1.0.1.css';
+
+    // TextSnippets AJAX Route registrieren
+    $GLOBALS['TYPO3_CONF_VARS']['BE']['AJAX']['rescue_reports_snippets'] =
+        \nkfire\RescueReports\Controller\Backend\SnippetAjaxController::class . '::listAction';
+}

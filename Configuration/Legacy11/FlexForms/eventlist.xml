@@ -1,0 +1,346 @@
+<?xml version="1.0" encoding="utf-8"?>
+<T3DataStructure>
+    <sheets>
+        <general>
+            <ROOT>
+                <TCEforms>
+                    <sheetTitle>LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:sheet.general</sheetTitle>
+                </TCEforms>
+                <type>array</type>
+                <el>
+
+                    <settings.templateVariant>
+                        <TCEforms>
+                            <label>LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:templateVariant</label>
+                            <config>
+                                <type>select</type>
+                                <renderType>selectSingle</renderType>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Bootstrap</numIndex>
+                                        <numIndex index="1">bootstrap</numIndex>
+                                    </numIndex>
+                                    <numIndex index="1">
+                                        <numIndex index="0">Foundation</numIndex>
+                                        <numIndex index="1">foundation</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>bootstrap</default>
+                            </config>
+                        </TCEforms>
+                    </settings.templateVariant>
+
+                    <settings.defaultStation>
+                        <TCEforms>
+                            <label>Standard-Ortsfeuerwehr</label>
+                            <config>
+                                <type>select</type>
+                                <renderType>selectSingle</renderType>
+                                <itemsProcFunc>nkfire\RescueReports\UserFunctions\FlexFormStationItems->addPrimaryStations</itemsProcFunc>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">-- keine Auswahl --</numIndex>
+                                        <numIndex index="1">0</numIndex>
+                                    </numIndex>
+                                </items>
+                                <minitems>0</minitems>
+                                <maxitems>1</maxitems>
+                                <size>1</size>
+                            </config>
+                        </TCEforms>
+                    </settings.defaultStation>
+
+                    <settings.showStationFilter>
+                        <TCEforms>
+                            <label>Auswahl der Ortsfeuerwehr im Frontend anzeigen</label>
+                            <config>
+                                <type>check</type>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Ja</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>1</default>
+                            </config>
+                        </TCEforms>
+                    </settings.showStationFilter>
+
+                    <settings.maxCount>
+                        <TCEforms>
+                            <label>LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:maxCount</label>
+                            <config>
+                                <type>input</type>
+                                <eval>int</eval>
+                                <size>5</size>
+                                <default>0</default>
+                            </config>
+                        </TCEforms>
+                    </settings.maxCount>
+
+                    <settings.dateFrom>
+                        <TCEforms>
+                            <label>LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:dateFrom</label>
+                            <config>
+                                <type>input</type>
+                                <renderType>inputDateTime</renderType>
+                                <eval>date</eval>
+                            </config>
+                        </TCEforms>
+                    </settings.dateFrom>
+
+                    <settings.dateTo>
+                        <TCEforms>
+                            <label>LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:dateTo</label>
+                            <config>
+                                <type>input</type>
+                                <renderType>inputDateTime</renderType>
+                                <eval>date</eval>
+                            </config>
+                        </TCEforms>
+                    </settings.dateTo>
+
+                    <settings.enableSearch>
+                        <TCEforms>
+                            <label>LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:enableSearch</label>
+                            <config>
+                                <type>check</type>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Ja</numIndex>
+                                    </numIndex>
+                                </items>
+                            </config>
+                        </TCEforms>
+                    </settings.enableSearch>
+
+                    <settings.detailPageUid>
+                        <TCEforms>
+                            <label>LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:detailPageUid</label>
+                            <config>
+                                <type>group</type>
+                                <internal_type>db</internal_type>
+                                <allowed>pages</allowed>
+                                <size>1</size>
+                                <minitems>1</minitems>
+                                <maxitems>1</maxitems>
+                            </config>
+                        </TCEforms>
+                    </settings.detailPageUid>
+
+                    <settings.enableDateFilter>
+                        <TCEforms>
+                            <label>Datumsfilter im Frontend anzeigen</label>
+                            <config>
+                                <type>check</type>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Ja</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>0</default>
+                            </config>
+                        </TCEforms>
+                    </settings.enableDateFilter>
+
+                    <settings.enableYearFilter>
+                        <TCEforms>
+                            <label>Jahresfilter anzeigen</label>
+                            <config>
+                                <type>check</type>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Ja</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>1</default>
+                            </config>
+                        </TCEforms>
+                    </settings.enableYearFilter>
+
+                    <settings.yearFilterDefault>
+                        <TCEforms>
+                            <label>Jahresfilter: Standardauswahl beim ersten Aufruf</label>
+                            <config>
+                                <type>select</type>
+                                <renderType>selectSingle</renderType>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Alle Jahre</numIndex>
+                                        <numIndex index="1">all</numIndex>
+                                    </numIndex>
+                                    <numIndex index="1">
+                                        <numIndex index="0">Aktuelles Jahr</numIndex>
+                                        <numIndex index="1">current</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>all</default>
+                            </config>
+                        </TCEforms>
+                    </settings.yearFilterDefault>
+
+                    <settings.statisticsYears>
+                        <TCEforms>
+                            <label>Statistik: Anzahl angezeigter Jahre (0 = alle)</label>
+                            <config>
+                                <type>input</type>
+                                <eval>int</eval>
+                                <size>5</size>
+                                <default>0</default>
+                                <placeholder>0 = alle Jahre</placeholder>
+                            </config>
+                        </TCEforms>
+                    </settings.statisticsYears>
+
+                    <settings.showStatistics>
+                        <TCEforms>
+                            <label>Statistik anzeigen</label>
+                            <config>
+                                <type>check</type>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Ja</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>0</default>
+                            </config>
+                        </TCEforms>
+                    </settings.showStatistics>
+
+                    <settings.showLongestOperation>
+                        <TCEforms>
+                            <label>Längsten Einsatz anzeigen</label>
+                            <config>
+                                <type>check</type>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Ja</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>0</default>
+                            </config>
+                        </TCEforms>
+                    </settings.showLongestOperation>
+
+                    <settings.showShortestOperation>
+                        <TCEforms>
+                            <label>Kürzesten Einsatz anzeigen</label>
+                            <config>
+                                <type>check</type>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Ja</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>0</default>
+                            </config>
+                        </TCEforms>
+                    </settings.showShortestOperation>
+
+                    <settings.statisticsPosition>
+                        <TCEforms>
+                            <label>Position der Statistik</label>
+                            <config>
+                                <type>select</type>
+                                <renderType>selectSingle</renderType>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Unterhalb der Einsatzliste</numIndex>
+                                        <numIndex index="1">below</numIndex>
+                                    </numIndex>
+                                    <numIndex index="1">
+                                        <numIndex index="0">Oberhalb der Einsatzliste</numIndex>
+                                        <numIndex index="1">above</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>below</default>
+                            </config>
+                        </TCEforms>
+                    </settings.statisticsPosition>
+
+                    <settings.showMapView>
+                        <TCEforms>
+                            <label>Kartenansicht anzeigen</label>
+                            <config>
+                                <type>check</type>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Ja</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>0</default>
+                            </config>
+                        </TCEforms>
+                    </settings.showMapView>
+
+                    <settings.mapHeight>
+                        <TCEforms>
+                            <label>Kartenhöhe in Pixeln</label>
+                            <config>
+                                <type>input</type>
+                                <eval>int</eval>
+                                <size>6</size>
+                                <default>400</default>
+                                <placeholder>400</placeholder>
+                            </config>
+                        </TCEforms>
+                    </settings.mapHeight>
+
+                    <settings.mapZoom>
+                        <TCEforms>
+                            <label>Standard-Zoomstufe (1–19)</label>
+                            <config>
+                                <type>input</type>
+                                <eval>int</eval>
+                                <size>4</size>
+                                <default>11</default>
+                            </config>
+                        </TCEforms>
+                    </settings.mapZoom>
+
+                    <settings.mapPosition>
+                        <TCEforms>
+                            <label>Position der Karte</label>
+                            <config>
+                                <type>select</type>
+                                <renderType>selectSingle</renderType>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Unterhalb der Einsatzliste</numIndex>
+                                        <numIndex index="1">below</numIndex>
+                                    </numIndex>
+                                    <numIndex index="1">
+                                        <numIndex index="0">Oberhalb der Einsatzliste</numIndex>
+                                        <numIndex index="1">above</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>below</default>
+                            </config>
+                        </TCEforms>
+                    </settings.mapPosition>
+
+                    <settings.listLayout>
+                        <TCEforms>
+                            <label>Darstellung der Einsatzliste</label>
+                            <config>
+                                <type>select</type>
+                                <renderType>selectSingle</renderType>
+                                <items>
+                                    <numIndex index="0">
+                                        <numIndex index="0">Kompakt: Monatsgruppen, Stichwort, Kategorie-Filter</numIndex>
+                                        <numIndex index="1">compact</numIndex>
+                                    </numIndex>
+                                    <numIndex index="1">
+                                        <numIndex index="0">Klassisch: einfache Zeilen</numIndex>
+                                        <numIndex index="1">classic</numIndex>
+                                    </numIndex>
+                                </items>
+                                <default>compact</default>
+                            </config>
+                        </TCEforms>
+                    </settings.listLayout>
+
+                </el>
+            </ROOT>
+        </general>
+    </sheets>
+</T3DataStructure>

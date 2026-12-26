@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace nkfire\RescueReports\Utility;
 
-use Doctrine\DBAL\ArrayParameterType;
+use nkfire\RescueReports\Compatibility\Database;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 
@@ -36,7 +36,7 @@ class EventVehicleSelectionUtility
             ->innerJoin('v', 'tx_rescuereports_domain_model_station', 's', 'v.station = s.uid')
             ->leftJoin('s', 'tx_rescuereports_domain_model_brigade', 'b', 's.brigade = b.uid')
             ->where(
-                $queryBuilder->expr()->in('v.station', $queryBuilder->createNamedParameter($stationIds, ArrayParameterType::INTEGER))
+                $queryBuilder->expr()->in('v.station', $queryBuilder->createNamedParameter($stationIds, Database::integerArray()))
             )
             ->orderBy('b.sorting')
             ->addOrderBy('station_sorting')
@@ -71,7 +71,7 @@ class EventVehicleSelectionUtility
                 ->innerJoin('v', 'tx_rescuereports_domain_model_station', 's', 'v.station = s.uid')
                 ->leftJoin('s', 'tx_rescuereports_domain_model_brigade', 'b', 's.brigade = b.uid')
                 ->where(
-                    $existingQueryBuilder->expr()->in('v.uid', $existingQueryBuilder->createNamedParameter($alreadySelectedIds, ArrayParameterType::INTEGER))
+                    $existingQueryBuilder->expr()->in('v.uid', $existingQueryBuilder->createNamedParameter($alreadySelectedIds, Database::integerArray()))
                 )
                 ->executeQuery()
                 ->fetchAllAssociative();

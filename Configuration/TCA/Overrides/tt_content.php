@@ -10,6 +10,10 @@ use TYPO3\CMS\Core\Information\Typo3Version;
 
 (static function (): void {
     $major = (new Typo3Version())->getMajorVersion();
+    if ($major === 11) {
+        require __DIR__ . '/../../Legacy11/TCA/Overrides/tt_content.php';
+        return;
+    }
     foreach ([
         'Eventlist' => 'Einsatzübersicht',
         'Statistics' => 'Jahresstatistik',
