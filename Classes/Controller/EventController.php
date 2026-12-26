@@ -7,23 +7,24 @@ use nkfire\RescueReports\Domain\Repository\EventRepository;
 use nkfire\RescueReports\Domain\Repository\StationRepository;
 use Psr\Http\Message\ResponseInterface;
 use TYPO3\CMS\Extbase\Mvc\Controller\ActionController;
-use Doctrine\DBAL\ParameterType;
-use TYPO3\CMS\Core\Database\ConnectionPool;
+use nkfire\RescueReports\Service\EventFilter;
+use nkfire\RescueReports\Service\EventNumberService;
+use nkfire\RescueReports\Service\VehicleGroupingService;
+use nkfire\RescueReports\PageTitle\EventPageTitleProvider;
+use TYPO3\CMS\Core\Http\HtmlResponse;
 use TYPO3\CMS\Core\Page\AssetCollector;
-use TYPO3\CMS\Core\Page\PageRenderer;
-use TYPO3\CMS\Core\MetaTag\MetaTagManagerRegistry;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Extbase\Service\ImageService;
 
 class EventController extends ActionController
 {
     protected EventRepository $eventRepository;
     protected StationRepository $stationRepository;
-    protected bool $excludeDisabledDetail = false;
 
     public function __construct(
         EventRepository $eventRepository,
         StationRepository $stationRepository,
+        private readonly EventNumberService $numbers,
+        private readonly EventPageTitleProvider $titleProvider,
     ) {
         $this->eventRepository = $eventRepository;
         $this->stationRepository = $stationRepository;
@@ -39,6 +40,30 @@ class EventController extends ActionController
         ?string $dateFrom = null,
         ?string $dateTo = null
     ): ResponseInterface {
+        return $this->renderList(false, $searchWord, $station, $year, $dateFrom, $dateTo);
+    }
+
+    /**
+     * Cards-Ansicht (wie list, aber mit Card-Grid Layout)
+     */
+    public function cardsAction(
+        ?string $searchWord = null,
+        ?string $station = null,
+        ?string $year = null,
+        ?string $dateFrom = null,
+        ?string $dateTo = null
+    ): ResponseInterface {
+        return $this->renderList(true, $searchWord, $station, $year, $dateFrom, $dateTo);
+    }
+
+    private function renderList(
+        bool $cards,
+        ?string $searchWord,
+        ?string $station,
+        ?string $year,
+        ?string $dateFrom,
+        ?string $dateTo
+    ): ResponseInterface {
         $maxCount = (int)($this->settings['maxCount'] ?? 0);
         $dateFromValue = $this->settings['dateFrom'] ?? null;
         $dateToValue   = $this->settings['dateTo'] ?? null;
@@ -51,33 +76,30 @@ class EventController extends ActionController
         $enableDateFilter    = (bool)($this->settings['enableDateFilter'] ?? false);
         $showStationFilter   = (bool)($this->settings['showStationFilter'] ?? true);
         $showMapView         = (bool)($this->settings['showMapView'] ?? false);
-        $mapPosition         = (string)($this->settings['mapPosition'] ?? 'below');
-        $yearFilterDefault   = (string)($this->settings['yearFilterDefault'] ?? 'current');
-        // $year === null  → erster Aufruf (kein Submit) → Standardauswahl aus Backend
-        // $year === '0'   → Nutzer hat explizit „Alle Jahre" gewählt → 0 behalten
-        // yearFilterDefault gilt immer; enableYearFilter steuert nur die UI-Anzeige des Filters
-        $selectedYear = ($year === null)
-            ? ($yearFilterDefault === 'all' ? 0 : (int)date('Y'))
-            : (int)($year ?? 0);
-
-        $hasExplicitDateFilter = $enableDateFilter
-            && (($dateFrom !== null && $dateFrom !== '') || ($dateTo !== null && $dateTo !== ''));
-
-        // Request-Datumswerte überschreiben FlexForm-Einstellung wenn Datumsfilter aktiv
-        if ($enableDateFilter) {
-            if ($dateFrom !== null && $dateFrom !== '') {
-                $dateFromValue = $dateFrom;
-            }
-            if ($dateTo !== null && $dateTo !== '') {
-                $dateToValue = $dateTo;
-            }
+        if ($showMapView && !$cards) {
+            $this->registerMap();
         }
-
-        // DateTime-Objekte + HTML-Input-Strings (YYYY-MM-DD) für das Template
-        $dateFromDt  = $this->createDateTimeFromFlexFormValue($dateFromValue);
-        $dateToDt    = $this->createDateTimeFromFlexFormValue($dateToValue);
-        $dateFromStr = $dateFromDt instanceof \DateTime ? $dateFromDt->format('Y-m-d') : '';
-        $dateToStr   = $dateToDt instanceof \DateTime   ? $dateToDt->format('Y-m-d')   : '';
+        $mapPosition         = (string)($this->settings['mapPosition'] ?? 'below');
+        $yearFilterDefault = $this->settings['yearFilterDefault'] ?? 'all';
+        $selectedYear = $year === null
+            ? ($yearFilterDefault === 'current' ? (int)date('Y') : 0)
+            : max(0, min(9999, (int)$year));
+        $hasExplicitDateFilter = $enableDateFilter && ($dateFrom || $dateTo);
+        $submittedSearchWord = $enableSearch ? trim((string)$searchWord) : '';
+        $searchDateRange = EventFilter::searchDate($submittedSearchWord);
+        $searchWord = $searchDateRange ? '' : $submittedSearchWord;
+        [$from, $to] = EventFilter::period(
+            $dateFromValue, $dateToValue, $selectedYear,
+            $enableDateFilter ? $dateFrom : null,
+            $enableDateFilter ? $dateTo : null,
+            $searchDateRange
+        );
+        $dateFromDt = EventFilter::date($hasExplicitDateFilter ? $from : $dateFromValue);
+        $dateToDt = EventFilter::date($hasExplicitDateFilter ? $to : $dateToValue);
+        $dateFromStr = $hasExplicitDateFilter ? ($from ?? '') : '';
+        $dateToStr = $hasExplicitDateFilter ? ($to ?? '') : '';
+        $dateFrom = $from;
+        $dateTo = $to;
 
         $detailPageUid = $this->normalizeDetailPageUid($this->settings['detailPageUid'] ?? null);
         $listPageUid   = $this->normalizeDetailPageUid($this->settings['listPageUid'] ?? null);
@@ -86,61 +108,14 @@ class EventController extends ActionController
         $viewSettings = $this->normalizeCardImageSettings($this->settings);
 
         $defaultStationUid = (int)($this->settings['defaultStation'] ?? 0);
-        $selectedStationUid = $this->normalizeRecordUid($station);
-        $activeStationUid = $selectedStationUid > 0 ? $selectedStationUid : $defaultStationUid;
-
-        if ($activeStationUid === 0) {
-            $firstStation = $this->stationRepository->findPrimaryBrigadeStations()->getFirst();
-            if ($firstStation) {
-                $activeStationUid = (int)$firstStation->getUid();
-            }
-        }
-
+        $stations = $this->stationRepository->findPrimaryBrigadeStations();
+        $activeStationUid = $this->resolveStation($stations, $station, $defaultStationUid);
         $activeStationName = '';
         if ($activeStationUid > 0) {
             $activeStation = $this->stationRepository->findByUid($activeStationUid);
             if ($activeStation) {
                 $activeStationName = $activeStation->getName();
             }
-        }
-
-        $searchWord = trim((string)($searchWord ?? ''));
-        $submittedSearchWord = $searchWord;
-        $searchDateRange = $this->extractDateRangeFromSearchTerm($searchWord);
-
-        $dateFrom = $dateFromValue;
-        $dateTo = $dateToValue;
-
-        // Explicit date inputs are more specific than the default year selection.
-        if ($hasExplicitDateFilter) {
-            $dateFrom = $dateFromValue;
-            $dateTo = $dateToValue;
-        // Jahresauswahl überschreibt FlexForm-Datumsbereich (unabhängig von enableYearFilter)
-        } elseif ($selectedYear > 0) {
-            $dateFrom = $selectedYear . '-01-01';
-            $dateTo   = $selectedYear . '-12-31';
-        } elseif ($yearFilterDefault === 'all' || $enableYearFilter) {
-            // "Alle Jahre" als Standard oder Jahresfilter aktiv → FlexForm-Datumseinschränkungen aufheben
-            $dateFrom = null;
-            $dateTo   = null;
-        }
-
-        if ($searchDateRange !== null) {
-            // Keep the page's configured year/date scope and narrow it by the search date.
-            if (!$hasExplicitDateFilter) {
-                $currentDateFrom = $this->createDateTimeFromFlexFormValue($dateFrom);
-                $currentDateTo = $this->createDateTimeFromFlexFormValue($dateTo);
-                $searchDateFrom = new \DateTime($searchDateRange['from']);
-                $searchDateTo = new \DateTime($searchDateRange['to']);
-
-                $dateFrom = ($currentDateFrom instanceof \DateTime && $currentDateFrom > $searchDateFrom)
-                    ? $currentDateFrom->format('Y-m-d')
-                    : $searchDateRange['from'];
-                $dateTo = ($currentDateTo instanceof \DateTime && $currentDateTo < $searchDateTo)
-                    ? $currentDateTo->format('Y-m-d')
-                    : $searchDateRange['to'];
-            }
-            $searchWord = '';
         }
 
         $availableYears = $enableYearFilter
@@ -154,7 +129,8 @@ class EventController extends ActionController
                     $searchWord,
                     $dateFrom,
                     $dateTo,
-                    $maxCount
+                    $maxCount,
+                    $cards
                 );
             } else {
                 $events = $this->eventRepository->findFilteredByStation(
@@ -162,18 +138,18 @@ class EventController extends ActionController
                     $dateFrom,
                     $dateTo,
                     $maxCount,
-                    $this->excludeDisabledDetail
+                    $cards
                 );
             }
         } else {
             if ($enableSearch && $searchWord !== '') {
-                $events = $this->eventRepository->search($searchWord, $dateFrom, $dateTo, $maxCount);
+                $events = $this->eventRepository->search($searchWord, $dateFrom, $dateTo, $maxCount, $cards);
             } else {
-                $events = $this->eventRepository->findFiltered($dateFrom, $dateTo, $maxCount, $this->excludeDisabledDetail);
+                $events = $this->eventRepository->findFiltered($dateFrom, $dateTo, $maxCount, $cards);
             }
         }
 
-        $eventItems = $this->buildEventItemsForStations($events, $activeStationUid);
+        $eventItems = $cards ? [] : $this->numbers->items($events, $activeStationUid);
         $hasSearchQuery = $enableSearch && ($submittedSearchWord !== '' || $hasExplicitDateFilter);
         $searchResultContext = '';
         if ($submittedSearchWord !== '') {
@@ -189,7 +165,6 @@ class EventController extends ActionController
         $eventItemsByYear = ($selectedYear === 0)
             ? $this->groupEventItemsByYear($eventItems)
             : [];
-        $stations = $this->stationRepository->findPrimaryBrigadeStations();
 
         $statistics = [];
         if ($showStatistics && in_array($templateVariant, ['bootstrap', 'foundation'], true)) {
@@ -223,7 +198,7 @@ class EventController extends ActionController
             'searchWord' => $submittedSearchWord,
             'searchDateRange' => $searchDateRange,
             'hasSearchQuery' => $hasSearchQuery,
-            'searchResultCount' => count($eventItems),
+            'searchResultCount' => $cards ? count($events) : count($eventItems),
             'searchResultContext' => $searchResultContext,
             'enableSearch' => $enableSearch,
             'maxCount' => $maxCount,
@@ -256,18 +231,29 @@ class EventController extends ActionController
         return $this->htmlResponse();
     }
 
-    /**
-     * Cards-Ansicht (wie list, aber mit Card-Grid Layout)
-     */
-    public function cardsAction(
-        ?string $searchWord = null,
-        ?string $station = null,
-        ?string $year = null,
-        ?string $dateFrom = null,
-        ?string $dateTo = null
-    ): ResponseInterface {
-        $this->excludeDisabledDetail = true;
-        return $this->listAction($searchWord, $station, $year, $dateFrom, $dateTo);
+    private function registerMap(): void
+    {
+        $assets = GeneralUtility::makeInstance(AssetCollector::class);
+        $assets->addStyleSheet('rr-leaflet', 'EXT:rescue_reports/Resources/Public/Vendor/leaflet/leaflet.css');
+        $assets->addJavaScript('rr-leaflet', 'EXT:rescue_reports/Resources/Public/Vendor/leaflet/leaflet.js');
+        $assets->addJavaScript('rr-map', 'EXT:rescue_reports/Resources/Public/Js/map.js');
+    }
+
+    private function resolveStation(iterable $stations, ?string $value, int $default): int
+    {
+        if ($value === null || $value === '') {
+            return $default;
+        }
+        $uid = $this->normalizeRecordUid($value);
+        if ($uid === 0) {
+            return 0;
+        }
+        foreach ($stations as $station) {
+            if ($uid === (int)$station->getUid()) {
+                return $uid;
+            }
+        }
+        return $default;
     }
 
     /**
@@ -281,8 +267,8 @@ class EventController extends ActionController
         $feedTitle     = trim((string)($this->settings['feedTitle'] ?? ''));
 
         $events = $stationUid > 0
-            ? $this->eventRepository->findFilteredByStation($stationUid, null, null, $maxCount)
-            : $this->eventRepository->findFiltered(null, null, $maxCount);
+            ? $this->eventRepository->findFilteredByStation($stationUid, null, null, $maxCount, true)
+            : $this->eventRepository->findFiltered(null, null, $maxCount, true);
 
         $stationName = '';
         if ($stationUid > 0) {
@@ -309,23 +295,8 @@ class EventController extends ActionController
     public function statisticsAction(?string $station = null): ResponseInterface
     {
         $defaultStationUid = (int)($this->settings['station'] ?? 0);
-        $selectedStationUid = $this->normalizeRecordUid($station);
         $stations = $this->stationRepository->findPrimaryBrigadeStations();
-        $allowedStationUids = [];
-        foreach ($stations as $stationRecord) {
-            $allowedStationUids[] = (int)$stationRecord->getUid();
-        }
-
-        $stationUid = $selectedStationUid > 0 ? $selectedStationUid : $defaultStationUid;
-        if ($stationUid > 0 && !in_array($stationUid, $allowedStationUids, true)) {
-            $stationUid = 0;
-        }
-        if ($stationUid === 0) {
-            $firstStation = $stations->getFirst();
-            if ($firstStation) {
-                $stationUid = (int)$firstStation->getUid();
-            }
-        }
+        $stationUid = $this->resolveStation($stations, $station, $defaultStationUid);
 
         $statisticsYears  = (int)($this->settings['statisticsYears'] ?? 0);
         $showMonthlyChart = (bool)($this->settings['showMonthlyChart'] ?? true);
@@ -367,7 +338,11 @@ class EventController extends ActionController
     public function showAction(Event $event, ?string $station = null): ResponseInterface
     {
         $event = $this->eventRepository->findByUid($event->getUid());
-        $groupedVehicleData = $this->groupVehiclesByBrigadeAndStation($event);
+        if (!$event instanceof Event || $event->isDisableDetail()) {
+            throw new \TYPO3\CMS\Core\Http\PropagateResponseException(new HtmlResponse('', 404), 1798301001);
+        }
+        $this->titleProvider->setEvent($event);
+        $groupedVehicleData = VehicleGroupingService::group($event);
         $templateVariant = $this->normalizeTemplateVariant(
             (string)($this->settings['templateVariant'] ?? 'bootstrap'),
             true
@@ -377,69 +352,31 @@ class EventController extends ActionController
         $selectedStationUid = $this->normalizeRecordUid($station);
         $activeStationUid = $selectedStationUid > 0 ? $selectedStationUid : $defaultStationUid;
 
-        if ($activeStationUid === 0) {
-            $firstStation = $this->stationRepository->findPrimaryBrigadeStations()->getFirst();
-            if ($firstStation) {
-                $activeStationUid = (int)$firstStation->getUid();
-            }
+        $item = $this->numbers->items([$event], $activeStationUid)[0];
+        $displayNumber = $item['number'];
+        $displayPlainNumber = $item['plainNumber'];
+        $displayStationName = $item['stationName'];
+
+        if ($event->hasCoordinates() && $templateVariant === 'bootstrap') {
+            $this->registerMap();
         }
-
-        $displayNumber = '';
-        $displayPlainNumber = '';
-        $displayStationName = '';
-
-        if ($event instanceof Event && $event->getStart() instanceof \DateTime) {
-            foreach ($event->getStations() as $stationObject) {
-                $stationUid = (int)$stationObject->getUid();
-
-                if ($stationUid <= 0) {
-                    continue;
-                }
-
-                $runningNumber = $this->eventRepository->countByStationAndYearUntil(
-                    $event->getStart(),
-                    $stationUid,
-                    (int)$event->getUid()
-                );
-
-                $plainNumber = str_pad((string)$runningNumber, 3, '0', STR_PAD_LEFT);
-
-                $prefix = '';
-                if (method_exists($stationObject, 'getPrefix')) {
-                    $prefix = trim((string)$stationObject->getPrefix());
-                }
-
-                $formattedNumber = $prefix !== ''
-                    ? $prefix . '/' . $plainNumber
-                    : $plainNumber;
-
-                if ($activeStationUid > 0 && $stationUid === $activeStationUid) {
-                    $displayNumber = $formattedNumber;
-                    $displayPlainNumber = $plainNumber;
-                    $displayStationName = $stationObject->getName();
-                    break;
-                }
-
-                if ($displayNumber === '') {
-                    $displayNumber = $formattedNumber;
-                    $displayPlainNumber = $plainNumber;
-                    $displayStationName = $stationObject->getName();
-                }
-            }
-        }
-
-        // Register assets via modern TYPO3 13+ AssetCollector
         $assetCollector = GeneralUtility::makeInstance(\TYPO3\CMS\Core\Page\AssetCollector::class);
-        $assetCollector->addStyleSheet(
-            'glightbox-css',
-            'EXT:rescue_reports/Resources/Public/Vendor/glightbox/glightbox.min.css'
-        );
-        $assetCollector->addJavaScript(
-            'glightbox',
-            'EXT:rescue_reports/Resources/Public/Vendor/glightbox/glightbox.min.js'
-        );
-        $this->registerOpenGraphMetaTags($event);
-        $this->registerSearchEngineMetaTags($event);
+        if ($event->getImages()->count() > 0) {
+            $assetCollector->addJavaScript('rescue-event-show', 'EXT:rescue_reports/Resources/Public/Js/event-show.js', [], ['priority' => false]);
+            $assetCollector->addStyleSheet(
+                'glightbox-css',
+                'EXT:rescue_reports/Resources/Public/Vendor/glightbox/glightbox.min.css'
+            );
+            $assetCollector->addJavaScript(
+                'glightbox',
+                'EXT:rescue_reports/Resources/Public/Vendor/glightbox/glightbox.min.js'
+            );
+        }
+        $canonicalUrl = $this->uriBuilder
+            ->reset()
+            ->setCreateAbsoluteUri(true)
+            ->uriFor('show', ['event' => $event], 'Event');
+        \nkfire\RescueReports\Service\EventMetadataService::register($event, $canonicalUrl);
 
         $this->view->assignMultiple([
             'event' => $event,
@@ -455,86 +392,6 @@ class EventController extends ActionController
         ]);
 
         return $this->htmlResponse();
-    }
-
-    /**
-     * Baut View-Daten für dynamische Einsatznummern pro Station auf.
-     */
-    protected function buildEventItemsForStations(iterable $events, int $selectedStationUid = 0): array
-    {
-        $items = [];
-
-        foreach ($events as $event) {
-            if (!$event instanceof Event) {
-                continue;
-            }
-
-            $start = $event->getStart();
-            $stationNumbers = [];
-            $primaryNumber = '';
-            $primaryPlainNumber = '';
-            $primaryStationName = '';
-
-            if ($start instanceof \DateTime) {
-                foreach ($event->getStations() as $station) {
-                    $stationUid = (int)$station->getUid();
-
-                    if ($stationUid <= 0) {
-                        continue;
-                    }
-
-                    $runningNumber = $this->eventRepository->countByStationAndYearUntil(
-                        $start,
-                        $stationUid,
-                        (int)$event->getUid()
-                    );
-
-                    $plainNumber = str_pad((string)$runningNumber, 3, '0', STR_PAD_LEFT);
-
-                    $prefix = '';
-                    if (method_exists($station, 'getPrefix')) {
-                        $prefix = trim((string)$station->getPrefix());
-                    }
-
-                    $formattedNumber = $prefix !== ''
-                        ? $prefix . '/' . $plainNumber
-                        : $plainNumber;
-
-                    $stationNumbers[] = [
-                        'station' => $station,
-                        'stationUid' => $stationUid,
-                        'stationName' => $station->getName(),
-                        'prefix' => $prefix,
-                        'runningNumber' => $runningNumber,
-                        'formattedNumber' => $formattedNumber,
-                        'plainNumber' => $plainNumber,
-                        'year' => $start->format('Y'),
-                    ];
-
-                    if ($selectedStationUid > 0 && $stationUid === $selectedStationUid) {
-                        $primaryNumber = $formattedNumber;
-                        $primaryPlainNumber = $plainNumber;
-                        $primaryStationName = $station->getName();
-                    }
-
-                    if ($primaryNumber === '') {
-                        $primaryNumber = $formattedNumber;
-                        $primaryPlainNumber = $plainNumber;
-                        $primaryStationName = $station->getName();
-                    }
-                }
-            }
-
-            $items[] = [
-                'event' => $event,
-                'number' => $primaryNumber,
-                'plainNumber' => $primaryPlainNumber,
-                'stationName' => $primaryStationName,
-                'numbers' => $stationNumbers,
-            ];
-        }
-
-        return $items;
     }
 
     /**
@@ -565,142 +422,6 @@ class EventController extends ActionController
         }
 
         return $grouped;
-    }
-
-    /**
-     * Gruppiert Fahrzeuge nach Feuerwehr und Standort
-     */
-    protected function groupVehiclesByBrigadeAndStation(Event $event): array
-    {
-        $grouped = [];
-        $eventVehicles = $event->getVehicles()->toArray();
-
-        foreach ($event->getStations() as $station) {
-            $brigade = $station->getBrigade();
-
-            $brigadeUid = $brigade ? (int)$brigade->getUid() : 0;
-            $brigadeName = $brigade ? $brigade->getName() : 'Unbekannt';
-            $brigadeSorting = ($brigade && method_exists($brigade, 'getSorting')) ? (int)$brigade->getSorting() : 9999;
-
-            $stationName = $station->getName();
-            $stationSorting = method_exists($station, 'getSorting') ? (int)$station->getSorting() : 9999;
-
-            // Fahrzeuge der Station in DB-Sortierung laden
-            $vehicles = [];
-            $stationVehicles = $this->getSortedVehiclesForStation($station);
-
-            foreach ($stationVehicles as $vehicle) {
-                if (in_array($vehicle, $eventVehicles, true)) {
-                    $vehicles[] = $vehicle;
-                }
-            }
-
-            if (!isset($grouped[$brigadeUid])) {
-                $grouped[$brigadeUid] = [
-                    'uid' => $brigadeUid,
-                    'name' => $brigadeName,
-                    'sorting' => $brigadeSorting,
-                    'stations' => [],
-                ];
-            }
-
-            $grouped[$brigadeUid]['stations'][] = [
-                'name' => $stationName,
-                'sorting' => $stationSorting,
-                'vehicles' => $vehicles,
-            ];
-        }
-
-        // 🔽 Brigaden sortieren
-        $grouped = array_values($grouped);
-
-        usort(
-            $grouped,
-            static function (array $a, array $b): int {
-                $compare = $a['sorting'] <=> $b['sorting'];
-                if ($compare !== 0) {
-                    return $compare;
-                }
-
-                return strcmp((string)$a['name'], (string)$b['name']);
-            }
-        );
-
-        // 🔽 Stationen sortieren
-        foreach ($grouped as &$group) {
-            if (isset($group['stations']) && is_array($group['stations'])) {
-                usort(
-                    $group['stations'],
-                    static function (array $a, array $b): int {
-                        $compare = $a['sorting'] <=> $b['sorting'];
-                        if ($compare !== 0) {
-                            return $compare;
-                        }
-
-                        return strcmp((string)$a['name'], (string)$b['name']);
-                    }
-                );
-            }
-        }
-        unset($group);
-
-        return $grouped;
-    }
-
-    /**
-     * Liefert die Fahrzeuge einer Station in DB-Sortierung.
-     */
-    protected function getSortedVehiclesForStation($station): array
-    {
-        $stationUid = (int)$station->getUid();
-        if ($stationUid <= 0) {
-            return [];
-        }
-
-        $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)
-            ->getQueryBuilderForTable('tx_rescuereports_domain_model_vehicle');
-
-        $rows = $queryBuilder
-            ->select('uid')
-            ->from('tx_rescuereports_domain_model_vehicle')
-            ->where(
-                $queryBuilder->expr()->eq(
-                    'station',
-                    $queryBuilder->createNamedParameter($stationUid, ParameterType::INTEGER)
-                ),
-                $queryBuilder->expr()->eq(
-                    'deleted',
-                    $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
-                ),
-                $queryBuilder->expr()->eq(
-                    'hidden',
-                    $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
-                )
-            )
-            ->orderBy('sorting', 'ASC')
-            ->addOrderBy('uid', 'ASC')
-            ->executeQuery()
-            ->fetchFirstColumn();
-
-        if (empty($rows)) {
-            return [];
-        }
-
-        $sortedVehicles = [];
-        $stationVehicles = $station->getVehicles()->toArray();
-
-        foreach ($rows as $vehicleUid) {
-            $vehicleUid = (int)$vehicleUid;
-
-            foreach ($stationVehicles as $vehicle) {
-                if ((int)$vehicle->getUid() === $vehicleUid) {
-                    $sortedVehicles[] = $vehicle;
-                    break;
-                }
-            }
-        }
-
-        return $sortedVehicles;
     }
 
     protected function normalizeTemplateVariant(string $variant, bool $detailView = false): string
@@ -760,92 +481,6 @@ class EventController extends ActionController
     }
 
     /**
-     * Registers social-media preview data for an incident detail page.
-     */
-    protected function registerOpenGraphMetaTags(Event $event): void
-    {
-        $title = trim((string)$event->getTitle());
-        $description = trim(preg_replace('/\s+/', ' ', strip_tags((string)$event->getDescription())) ?? '');
-        $metaTagManager = GeneralUtility::makeInstance(MetaTagManagerRegistry::class);
-
-        $metaTagManager->getManagerForProperty('og:title')->addProperty('og:title', $title);
-        $metaTagManager->getManagerForProperty('og:type')->addProperty('og:type', 'article');
-        $metaTagManager->getManagerForProperty('twitter:card')->addProperty('twitter:card', 'summary_large_image');
-        $metaTagManager->getManagerForProperty('twitter:title')->addProperty('twitter:title', $title);
-
-        if ($description !== '') {
-            $metaTagManager->getManagerForProperty('og:description')->addProperty('og:description', $description);
-            $metaTagManager->getManagerForProperty('twitter:description')->addProperty('twitter:description', $description);
-        }
-
-        $imageUri = $this->getFirstEventImageUri($event);
-        if ($imageUri !== '') {
-            $metaTagManager->getManagerForProperty('og:image')->addProperty('og:image', $imageUri);
-            $metaTagManager->getManagerForProperty('twitter:image')->addProperty('twitter:image', $imageUri);
-        }
-    }
-
-    /**
-     * Adds a canonical URL and Schema.org data for an incident detail page.
-     */
-    protected function registerSearchEngineMetaTags(Event $event): void
-    {
-        $canonicalUrl = $this->uriBuilder
-            ->reset()
-            ->setCreateAbsoluteUri(true)
-            ->uriFor('show', ['event' => $event], 'Event');
-
-        $title = trim((string)$event->getTitle());
-        $description = trim(preg_replace('/\s+/', ' ', strip_tags((string)$event->getDescription())) ?? '');
-        $schema = [
-            '@context' => 'https://schema.org',
-            '@type' => 'NewsArticle',
-            'headline' => $title,
-            'mainEntityOfPage' => [
-                '@type' => 'WebPage',
-                '@id' => $canonicalUrl,
-            ],
-        ];
-
-        if ($description !== '') {
-            $schema['description'] = $description;
-        }
-        if ($event->getStart() instanceof \DateTimeInterface) {
-            $schema['datePublished'] = $event->getStart()->format(DATE_ATOM);
-        }
-
-        $imageUri = $this->getFirstEventImageUri($event);
-        if ($imageUri !== '') {
-            $schema['image'] = $imageUri;
-        }
-
-        $pageRenderer = GeneralUtility::makeInstance(PageRenderer::class);
-        $pageRenderer->addHeaderData(
-            '<link rel="canonical" href="' . htmlspecialchars($canonicalUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">'
-        );
-        $pageRenderer->addHeaderData(
-            '<script type="application/ld+json">' . json_encode($schema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) . '</script>'
-        );
-    }
-
-    protected function getFirstEventImageUri(Event $event): string
-    {
-        foreach ($event->getImages() as $image) {
-            try {
-                $imageUri = GeneralUtility::makeInstance(ImageService::class)->getImageUri($image, true);
-            } catch (\Throwable) {
-                continue;
-            }
-
-            if ($imageUri !== '') {
-                return $imageUri;
-            }
-        }
-
-        return '';
-    }
-
-    /**
      * @param array<string, mixed> $settings
      * @return array<string, mixed>
      */
@@ -865,65 +500,6 @@ class EventController extends ActionController
         $settings['cardImageHeight'] = max(1, min(4000, (int)($settings['cardImageHeight'] ?? 500)));
 
         return $settings;
-    }
-
-    /**
-     * Wandelt FlexForm-Datumswerte zuverlässig in DateTime um
-     */
-    /**
-     * Recognizes a date entered as the complete search term.
-     *
-     * @return array{from: string, to: string}|null
-     */
-    protected function extractDateRangeFromSearchTerm(string $searchTerm): ?array
-    {
-        $searchTerm = trim($searchTerm);
-        $date = null;
-
-        if (preg_match('/^\d{4}$/', $searchTerm)) {
-            return ['from' => $searchTerm . '-01-01', 'to' => $searchTerm . '-12-31'];
-        }
-
-        foreach (['!Y-m-d', '!d.m.Y', '!d/m/Y'] as $format) {
-            $candidate = \DateTime::createFromFormat($format, $searchTerm);
-            $errors = \DateTime::getLastErrors();
-            if ($candidate instanceof \DateTime && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
-                $date = $candidate;
-                break;
-            }
-        }
-
-        if (!$date instanceof \DateTime) {
-            return null;
-        }
-
-        $formattedDate = $date->format('Y-m-d');
-        return ['from' => $formattedDate, 'to' => $formattedDate];
-    }
-
-    protected function createDateTimeFromFlexFormValue($value): ?\DateTime
-    {
-        if ($value instanceof \DateTime) {
-            return clone $value;
-        }
-
-        if ($value instanceof \DateTimeInterface) {
-            return new \DateTime($value->format('Y-m-d H:i:s'));
-        }
-
-        if ($value === null || $value === '' || $value === '0') {
-            return null;
-        }
-
-        if (is_numeric($value)) {
-            return (new \DateTime())->setTimestamp((int)$value);
-        }
-
-        if (is_string($value) && strtotime($value) !== false) {
-            return new \DateTime($value);
-        }
-
-        return null;
     }
 
     /**

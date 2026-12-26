@@ -7,7 +7,9 @@ Detaillierte Einsatzberichte für Feuerwehren und BOS. Die Extension stellt Fron
 **PHP:** 8.2 – 8.99  
 **Lizenz:** GPL-2.0-or-later
 
-Getestet mit TYPO3 12.4.20, 13.4.34 und 14.3.6. TYPO3 12 wird als ELTS-Version weiterhin unterstützt.
+**Version 1.3.0** · [Update und Abnahmetests](Documentation/Upgrade-1.3.0.md)
+
+Die Version 1.2.0 wurde laut Changelog mit TYPO3 12.4.20, 13.4.34 und 14.3.6 getestet. Für 1.3.0 steht die Abnahme in diesen Systemen noch aus.
 
 ---
 
@@ -47,7 +49,7 @@ Hauptansicht mit Listenansicht und Detailansicht der Einsätze.
 | **Suche aktivieren** | Volltextsuche (Titel, Beschreibung, Ort, Typ, Nummer) | Nein |
 | **Seite für Einsatz-Detailansicht** | Zielseite für „Zum Einsatz"-Link | – |
 | **Datumsfilter im Frontend anzeigen** | Datumseingabe für Besucher | Nein |
-| **Jahresfilter anzeigen** | Jahresauswahl im Frontend | Ja |
+| **Jahresfilter anzeigen** | Jahresauswahl im Frontend | Nein |
 | **Jahresfilter: Standardauswahl beim ersten Aufruf** | „Alle Jahre" oder „Aktuelles Jahr" | Alle Jahre |
 | **Statistik anzeigen** | Tortendiagramm-Statistik einblenden | Nein |
 | **Statistik: Anzahl angezeigter Jahre** | 0 = alle Jahre | 0 |
@@ -183,7 +185,7 @@ Nachfolgend ist eine vollständige Referenz aller Template-Variablen pro Plugin-
 | `showBlockStatistics` | `bool` | Block-Statistik für aktuelle Filter sichtbar |
 | `statisticsPosition` | `string` | Position der Statistik: `'above'` oder `'below'` |
 | `enableYearFilter` | `bool` | Jahresauswahl im Frontend anzeigen (aus FlexForm) |
-| `selectedYear` | `int \| null` | Aktuell gewähltes Jahr (null = alle Jahre) |
+| `selectedYear` | `int \| null` | Aktuell gewähltes Jahr (0 = alle Jahre) |
 | `availableYears` | `Array<int>` | Array verfügbarer Jahre für Dropdown |
 | `showMapView` | `bool` | Kartenansicht anzeigen (aus FlexForm) |
 | `mapPosition` | `string` | Position der Karte: `'above'` oder `'below'` |
@@ -275,7 +277,7 @@ Alle `Event`-Objekte enthalten folgende Eigenschaften:
 - `latitude`, `longitude` (für eventuelle Karteneinbindung)
 - `types` (Einsatzarten), `categories`
 - `images` (ObjectStorage mit Bildobjekten für Carousel/Lightbox)
-- `disableDetail` (bool – Link kann versteckt werden)
+- `disableDetail` (bool – nur Listeneintrag und Statistik in den Standardansichten)
 
 ---
 
@@ -400,18 +402,9 @@ Alle `Event`-Objekte enthalten folgende Eigenschaften:
 | `settings` | `Array` | Enthält `mapHeight`, `mapZoom` aus FlexForm |
 
 **Rendering:**
-- Leaflet.js 1.9.4 (CDN)
+- Leaflet.js (lokal)
 - Marker für jeden Event mit Koordinaten
 - Popup mit Event-Titel und Datum
-
----
-
-#### `Deployment/Item.html` – Fahrzeug-Anzeige in Detailansicht
-
-**Eingabe-Variablen:**
-| Variable | Typ | Beschreibung |
-|---|---|---|
-| `vehicle` | `Vehicle` | Fahrzeug-Objekt mit `name`, `image`, `link` |
 
 ---
 
@@ -437,13 +430,7 @@ Die Extension folgt konsistenten Namenskonventionen:
 
 Die Detailansicht verwendet einen **Bootstrap-Carousel** als Vorschau-Slider. Ein Klick auf ein Bild öffnet die Vollansicht über **GLightbox** (kein jQuery, kein Bootstrap-Modal). Navigation per Mausklick, Tastatur und Touch/Swipe.
 
-GLightbox wird automatisch über jsDelivr-CDN geladen:
-```
-https://cdn.jsdelivr.net/npm/glightbox@3/dist/css/glightbox.min.css
-https://cdn.jsdelivr.net/npm/glightbox@3/dist/js/glightbox.min.js
-```
-
-Für Produktionsumgebungen ohne CDN-Zugriff können die Dateien lokal abgelegt und der Pfad in `EventController::showAction()` angepasst werden.
+GLightbox wird bei vorhandenen Bildern aus dem lokalen Vendor-Verzeichnis eingebunden.
 
 ### Foundation-Template
 
@@ -453,7 +440,7 @@ Die Detailansicht verwendet **Owl Carousel** (jQuery-basiert) als Slider. Ein Kl
 
 ## Karte (OpenStreetMap)
 
-Erfordert Koordinaten (`lat`/`lng`) im Einsatzdatensatz. Die Karte wird via **Leaflet.js 1.9.4** (CDN) eingebunden. Das Partial `Map/EventList.html` zeigt alle sichtbaren Einsätze als Marker.
+Die Kartensoftware wird bei Bedarf lokal geladen. Kartenkacheln kommen von OpenStreetMap. Auf der Liste werden nur Einsätze mit Koordinaten und freigegebener Detailseite markiert.
 
 Position (ober-/unterhalb der Liste) und Höhe/Zoomstufe sind über FlexForm konfigurierbar.
 
@@ -476,7 +463,7 @@ Position (ober-/unterhalb der Liste) und Höhe/Zoomstufe sind über FlexForm kon
 
 ## Volltextsuche
 
-Die Suche durchsucht folgende Felder: Titel, Beschreibung, Einsatzort, Einsatzart-Bezeichnung, Einsatznummer. Optional kombinierbar mit Stationsfilter und Datumsbereich.
+Die Suche durchsucht folgende Felder: Titel, Beschreibung, Einsatzort, Alarmstichwort, aktive Stichworterhöhung, gespeicherte Einsatznummer und ein- bis dreistellige laufende Nummer. Optional kombinierbar mit Stationsfilter und Datumsbereich.
 
 ---
 
@@ -486,10 +473,5 @@ Die Suche durchsucht folgende Felder: Titel, Beschreibung, Einsatzort, Einsatzar
 - **Slug-Routing** für sprechende URLs der Detailansicht ist vorbereitet (mit `slug` und `slug_source` Feldern).
 - **RSS-Feed** wird über einen eigenen `typeNum = 100` ausgeliefert; Content-Type `application/rss+xml`.
 - **TypoScript-Konfiguration:** In TYPO3 13+ wird das Site Set `Rescue Reports Setup` eingebunden. In TYPO3 12 ist im Root-Template zusätzlich das statische Template `Rescue Reports` einzubinden.
-- **Datenpflege:** Bewährte DataHandler-Hooks setzen Fahrzeugnamen und Slug-Quellen automatisch bei Datenerstellung/-änderung.
-  - Fahrzeugnamen werden automatisch beim Erstellen eines Events generiert
-  - Slug-Quellen werden automatisch bei Datenerstellung/-änderung aktualisiert
-- **Datenbankschema:** Kompatibel mit MySQL/MariaDB, PostgreSQL und SQLite über die TYPO3-Datenbankabstraktion, mit Unterstützung für:
-  - Versionierung (Workspace-Management)
-  - Mehrsprachigkeit (L10n)
-  - Zeitbasierte Zugriffskontrolle (starttime/endtime)
+- **Datenpflege** · Der Fahrzeugtyp befüllt leere Namen. Bei Neuanlage wird die Slug-Quelle erzeugt. Vorhandene URLs bleiben bei Teiländerungen erhalten.
+- **Sichtbarkeit** · Bei Einsätzen ist das Feld hidden aktiv. Die Existenz von SQL-Spalten allein aktiviert weder zeitgesteuerte Sichtbarkeit noch Workspaces.

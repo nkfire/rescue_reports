@@ -26,6 +26,16 @@ mod.wizards.newContentElement.wizardItems.common {
                 CType = rescuereports_cards
             }
         }
+        statistics {
+            iconIdentifier = rescue_reports_statistics
+            title = Rescue Reports: Jahresstatistik
+            tt_content_defValues.CType = rescuereports_statistics
+        }
+        rss {
+            iconIdentifier = rescue_reports_rss
+            title = Rescue Reports: RSS-Feed
+            tt_content_defValues.CType = rescuereports_rss
+        }
     }
-    show := addToList(eventlist,sidebar,cards)
+    show := addToList(eventlist,sidebar,cards,statistics,rss)
 }

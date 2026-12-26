@@ -3,7 +3,11 @@ declare(strict_types=1);
 
 namespace nkfire\RescueReports\Domain\Repository;
 
-use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ArrayParameterType;
+use nkfire\RescueReports\Service\ChartBuilder;
+use TYPO3\CMS\Core\Database\Query\QueryBuilder;
+use nkfire\RescueReports\Service\EventDuration;
+use nkfire\RescueReports\Service\EventNumberService;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
@@ -16,13 +20,25 @@ use TYPO3\CMS\Extbase\Persistence\Repository;
 
 class EventRepository extends Repository
 {
+    private function storageIds(): array
+    {
+        $ids = $this->createQuery()->getQuerySettings()->getStoragePageIds();
+        return array_values(array_filter(array_map('intval', $ids), static fn(int $id) => $id > 0));
+    }
+
+    private function storageConstraint(QueryBuilder $qb): string
+    {
+        $ids = $this->storageIds();
+        return $ids ? $qb->expr()->in('e.pid', $qb->createNamedParameter($ids, ArrayParameterType::INTEGER)) : '1=1';
+    }
+
     /**
      * Holt ein einzelnes Event inkl. Relationen
      */
     public function findByUid($uid)
     {
         $query = $this->createQuery();
-        $query->getQuerySettings()->setRespectStoragePage(false);
+        $query->getQuerySettings()->setRespectStoragePage((bool)array_filter($query->getQuerySettings()->getStoragePageIds()));
         $query->matching($query->equals('uid', (int)$uid));
         $query->setLimit(1);
 
@@ -42,7 +58,7 @@ class EventRepository extends Repository
     public function findAllWithRelations(): QueryResultInterface
     {
         $query = $this->createQuery();
-        $query->getQuerySettings()->setRespectStoragePage(false);
+        $query->getQuerySettings()->setRespectStoragePage((bool)array_filter($query->getQuerySettings()->getStoragePageIds()));
         $query->setOrderings($this->getDefaultOrderings());
 
         return $query->execute();
@@ -51,9 +67,9 @@ class EventRepository extends Repository
     /**
      * Suche mit optionalen Filtern (Datum & Limit)
      */
-    public function search(string $searchWord = '', $dateFrom = null, $dateTo = null, int $limit = 0): QueryResultInterface
+    public function search(string $searchWord = '', $dateFrom = null, $dateTo = null, int $limit = 0, bool $excludeDisabledDetail = false): QueryResultInterface
     {
-        $uids = $this->findEventUidsBySearch($searchWord, $dateFrom, $dateTo, $limit);
+        $uids = $this->matchingIds(0, $dateFrom, $dateTo, $searchWord, $limit, $excludeDisabledDetail);
 
         return $this->findByUids($uids);
     }
@@ -66,9 +82,10 @@ class EventRepository extends Repository
         string $searchWord = '',
         $dateFrom = null,
         $dateTo = null,
-        int $limit = 0
+        int $limit = 0,
+        bool $excludeDisabledDetail = false
     ): QueryResultInterface {
-        $uids = $this->findEventUidsByStation($stationUid, $dateFrom, $dateTo, $searchWord, $limit);
+        $uids = $this->matchingIds($stationUid, $dateFrom, $dateTo, $searchWord, $limit, $excludeDisabledDetail);
 
         return $this->findByUids($uids);
     }
@@ -79,7 +96,7 @@ class EventRepository extends Repository
     public function findFiltered($dateFrom = null, $dateTo = null, int $limit = 0, bool $excludeDisabledDetail = false): QueryResultInterface
     {
         $query = $this->createQuery();
-        $query->getQuerySettings()->setRespectStoragePage(false);
+        $query->getQuerySettings()->setRespectStoragePage((bool)array_filter($query->getQuerySettings()->getStoragePageIds()));
 
         $constraints = $this->buildDateConstraints($query, $dateFrom, $dateTo);
 
@@ -105,7 +122,7 @@ class EventRepository extends Repository
      */
     public function findFilteredByStation(int $stationUid, $dateFrom = null, $dateTo = null, int $limit = 0, bool $excludeDisabledDetail = false): QueryResultInterface
     {
-        $uids = $this->findEventUidsByStation($stationUid, $dateFrom, $dateTo, '', $limit, $excludeDisabledDetail);
+        $uids = $this->matchingIds($stationUid, $dateFrom, $dateTo, '', $limit, $excludeDisabledDetail);
 
         return $this->findByUids($uids);
     }
@@ -152,74 +169,28 @@ class EventRepository extends Repository
      */
     protected function convertToDateTime($value): ?\DateTime
     {
-        if ($value instanceof \DateTime) {
-            return clone $value;
-        }
-
-        if ($value instanceof \DateTimeInterface) {
-            return new \DateTime($value->format('Y-m-d H:i:s'));
-        }
-
-        if ($value === null || $value === '' || $value === '0') {
-            return null;
-        }
-
-        if (is_numeric($value)) {
-            return (new \DateTime())->setTimestamp((int)$value);
-        }
-
-        if (is_string($value) && strtotime($value) !== false) {
-            return new \DateTime($value);
-        }
-
-        return null;
+        return \nkfire\RescueReports\Service\EventFilter::date($value);
     }
 
-    /**
-     * Liefert Event-UIDs über die MM-Tabelle gefiltert nach Station.
-     */
-    protected function findEventUidsByStation(
+    private function matchingIds(
         int $stationUid,
-        $dateFrom = null,
-        $dateTo = null,
-        string $searchWord = '',
-        int $limit = 0,
+        $dateFrom,
+        $dateTo,
+        string $searchWord,
+        int $limit,
         bool $excludeDisabledDetail = false
     ): array {
-        if ($stationUid <= 0) {
-            return [];
-        }
-
         $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)
             ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
 
         $queryBuilder
             ->select('e.uid', 'e.start', 'e.number')
             ->from('tx_rescuereports_domain_model_event', 'e')
-            ->innerJoin(
-                'e',
-                'tx_rescuereports_event_station_mm',
-                'mm',
-                $queryBuilder->expr()->eq(
-                    'mm.uid_local',
-                    $queryBuilder->quoteIdentifier('e.uid')
-                )
-            )
-            ->where(
-                $queryBuilder->expr()->eq(
-                    'e.deleted',
-                    $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
-                ),
-                $queryBuilder->expr()->eq(
-                    'e.hidden',
-                    $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
-                ),
-                $queryBuilder->expr()->eq(
-                    'mm.uid_foreign',
-                    $queryBuilder->createNamedParameter($stationUid, ParameterType::INTEGER)
-                )
-            );
-
+            ->where($this->storageConstraint($queryBuilder), 'e.deleted = 0', 'e.hidden = 0');
+        if ($stationUid > 0) {
+            $queryBuilder->innerJoin('e', 'tx_rescuereports_event_station_mm', 'mm', 'mm.uid_local = e.uid')
+                ->andWhere($queryBuilder->expr()->eq('mm.uid_foreign', $queryBuilder->createNamedParameter($stationUid, ParameterType::INTEGER)));
+        }
         if ($excludeDisabledDetail) {
             $queryBuilder->andWhere(
                 $queryBuilder->expr()->eq(
@@ -252,28 +223,34 @@ class EventRepository extends Repository
         }
 
         if (trim($searchWord) !== '') {
-            $like = '%' . $queryBuilder->escapeLikeWildcards(mb_strtolower($searchWord, 'UTF-8')) . '%';
-
-            $queryBuilder->andWhere(
-                $queryBuilder->expr()->or(
-                    $queryBuilder->expr()->like(
-                        'LOWER(e.title)',
-                        $queryBuilder->createNamedParameter($like)
-                    ),
-                    $queryBuilder->expr()->like(
-                        'LOWER(e.description)',
-                        $queryBuilder->createNamedParameter($like)
-                    ),
-                    $queryBuilder->expr()->like(
-                        'LOWER(e.location)',
-                        $queryBuilder->createNamedParameter($like)
-                    ),
-                    $queryBuilder->expr()->like(
-                        'LOWER(e.number)',
-                        $queryBuilder->createNamedParameter($like)
-                    )
-                )
+            $queryBuilder
+                ->leftJoin('e', 'tx_rescuereports_event_type_mm', 'tm', 'tm.uid_local = e.uid')
+                ->leftJoin('tm', 'tx_rescuereports_domain_model_type', 't', 'tm.uid_foreign = t.uid')
+                ->leftJoin('e', 'tx_rescuereports_event_keyword_escalation_mm', 'km', 'km.uid_local = e.uid AND e.enable_keyword_escalation = 1')
+                ->leftJoin('km', 'tx_rescuereports_domain_model_type', 'k', 'km.uid_foreign = k.uid');
+            $like = '%' . $queryBuilder->escapeLikeWildcards($searchWord) . '%';
+            $terms = [];
+            foreach (['e.title', 'e.location', 'e.number', 't.title', 'k.title'] as $field) {
+                $terms[] = $queryBuilder->expr()->like($field, $queryBuilder->createNamedParameter($like));
+            }
+            $terms[] = $queryBuilder->expr()->and(
+                'e.disable_detail = 0',
+                $queryBuilder->expr()->like('e.description', $queryBuilder->createNamedParameter($like))
             );
+            // Match the visible running number as well as the stored report number.
+            if (preg_match('/^[0-9]{1,3}$/D', $searchWord) && (int)$searchWord > 0) {
+                $years = $this->getAvailableYears($stationUid);
+                $matches = [];
+                foreach ($this->stationNumbers($stationUid ? [$stationUid] : [], $years) as $uid => $numbers) {
+                    if (in_array((int)$searchWord, $numbers, true)) {
+                        $matches[] = $uid;
+                    }
+                }
+                if ($matches) {
+                    $terms[] = $queryBuilder->expr()->in('e.uid', $queryBuilder->createNamedParameter($matches, ArrayParameterType::INTEGER));
+                }
+            }
+            $queryBuilder->andWhere($queryBuilder->expr()->or(...$terms));
         }
 
         $queryBuilder
@@ -292,78 +269,12 @@ class EventRepository extends Repository
     }
 
     /**
-     * Finds incident UIDs for the global search in a database-neutral way.
-     * LOWER() keeps PostgreSQL searches case-insensitive like the default
-     * MySQL/MariaDB collations without relying on PostgreSQL-specific ILIKE.
-     *
-     * @return int[]
-     */
-    private function findEventUidsBySearch(string $searchWord, $dateFrom = null, $dateTo = null, int $limit = 0): array
-    {
-        $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)
-            ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
-
-        $queryBuilder
-            ->select('e.uid', 'e.start', 'e.number')
-            ->from('tx_rescuereports_domain_model_event', 'e')
-            ->leftJoin('e', 'tx_rescuereports_event_type_mm', 'tmm', 'e.uid = tmm.uid_local')
-            ->leftJoin('tmm', 'tx_rescuereports_domain_model_type', 't', 'tmm.uid_foreign = t.uid')
-            ->where(
-                $queryBuilder->expr()->eq('e.deleted', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
-                $queryBuilder->expr()->eq('e.hidden', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER))
-            );
-
-        $fromDate = $this->convertToDateTime($dateFrom);
-        if ($fromDate instanceof \DateTimeInterface) {
-            $queryBuilder->andWhere(
-                $queryBuilder->expr()->gte(
-                    'e.start',
-                    $queryBuilder->createNamedParameter((clone $fromDate)->setTime(0, 0, 0)->format('Y-m-d H:i:s'))
-                )
-            );
-        }
-
-        $toDate = $this->convertToDateTime($dateTo);
-        if ($toDate instanceof \DateTimeInterface) {
-            $queryBuilder->andWhere(
-                $queryBuilder->expr()->lte(
-                    'e.start',
-                    $queryBuilder->createNamedParameter((clone $toDate)->setTime(23, 59, 59)->format('Y-m-d H:i:s'))
-                )
-            );
-        }
-
-        $like = '%' . $queryBuilder->escapeLikeWildcards(mb_strtolower($searchWord, 'UTF-8')) . '%';
-        $queryBuilder->andWhere(
-            $queryBuilder->expr()->or(
-                $queryBuilder->expr()->like('LOWER(e.title)', $queryBuilder->createNamedParameter($like)),
-                $queryBuilder->expr()->like('LOWER(e.description)', $queryBuilder->createNamedParameter($like)),
-                $queryBuilder->expr()->like('LOWER(e.location)', $queryBuilder->createNamedParameter($like)),
-                $queryBuilder->expr()->like('LOWER(t.title)', $queryBuilder->createNamedParameter($like)),
-                $queryBuilder->expr()->like('LOWER(e.number)', $queryBuilder->createNamedParameter($like))
-            )
-        );
-
-        $queryBuilder
-            ->groupBy('e.uid', 'e.start', 'e.number')
-            ->orderBy('e.start', 'DESC')
-            ->addOrderBy('e.number', 'DESC')
-            ->addOrderBy('e.uid', 'DESC');
-
-        if ($limit > 0) {
-            $queryBuilder->setMaxResults($limit);
-        }
-
-        return array_map('intval', $queryBuilder->executeQuery()->fetchFirstColumn() ?: []);
-    }
-
-    /**
      * Baut aus einer UID-Liste ein Extbase-QueryResult.
      */
     protected function findByUids(array $uids): QueryResultInterface
     {
         $query = $this->createQuery();
-        $query->getQuerySettings()->setRespectStoragePage(false);
+        $query->getQuerySettings()->setRespectStoragePage((bool)array_filter($query->getQuerySettings()->getStoragePageIds()));
 
         if ($uids === []) {
             $query->matching($query->equals('uid', 0));
@@ -374,12 +285,6 @@ class EventRepository extends Repository
         $query->setOrderings($this->getDefaultOrderings());
 
         return $query->execute();
-    }
-
-    private function getConnection(): Connection
-    {
-        return GeneralUtility::makeInstance(ConnectionPool::class)
-            ->getConnectionForTable('tx_rescuereports_domain_model_event');
     }
 
     private function getYearSql(string $field, AbstractPlatform $platform): string
@@ -416,23 +321,6 @@ class EventRepository extends Repository
         throw new \LogicException('Unsupported database platform for rescue report statistics: ' . $platform::class);
     }
 
-    private function getDurationSecondsSql(string $startField, string $endField, AbstractPlatform $platform): string
-    {
-        if ($this->isSqlitePlatform($platform)) {
-            return "(strftime('%s', $endField) - strftime('%s', $startField))";
-        }
-
-        if ($platform instanceof PostgreSQLPlatform) {
-            return "CAST(EXTRACT(EPOCH FROM ($endField - $startField)) AS INTEGER)";
-        }
-
-        if ($platform instanceof AbstractMySQLPlatform) {
-            return "TIMESTAMPDIFF(SECOND, $startField, $endField)";
-        }
-
-        throw new \LogicException('Unsupported database platform for rescue report statistics: ' . $platform::class);
-    }
-
     /**
      * Doctrine DBAL 3 calls this SqlitePlatform, while DBAL 4 and TYPO3 13/14
      * use SQLitePlatform. Comparing the class name keeps this compatible without
@@ -441,6 +329,29 @@ class EventRepository extends Repository
     private function isSqlitePlatform(AbstractPlatform $platform): bool
     {
         return str_ends_with(strtolower($platform::class), '\\sqliteplatform');
+    }
+
+
+    public function stationNumbers(array $stations, array $years): array
+    {
+        if (!$years) {
+            return [];
+        }
+        $qb = GeneralUtility::makeInstance(ConnectionPool::class)
+            ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
+        $qb->select('e.uid', 'e.start', 'mm.uid_foreign AS station_uid')
+            ->from('tx_rescuereports_domain_model_event', 'e')
+            ->innerJoin('e', 'tx_rescuereports_event_station_mm', 'mm', 'mm.uid_local = e.uid')
+            ->where(
+                $this->storageConstraint($qb),
+                'e.deleted = 0',
+                'e.hidden = 0',
+                $stations ? $qb->expr()->in('mm.uid_foreign', $qb->createNamedParameter($stations, ArrayParameterType::INTEGER)) : '1=1',
+                $qb->expr()->gte('e.start', $qb->createNamedParameter(min($years) . '-01-01 00:00:00')),
+                $qb->expr()->lt('e.start', $qb->createNamedParameter((max($years) + 1) . '-01-01 00:00:00'))
+            )
+            ->orderBy('e.start', 'ASC')->addOrderBy('e.uid', 'ASC');
+        return EventNumberService::index($qb->executeQuery()->iterateAssociative());
     }
 
     /**
@@ -471,6 +382,7 @@ class EventRepository extends Repository
                 )
             )
             ->where(
+                $this->storageConstraint($queryBuilder),
                 $queryBuilder->expr()->eq(
                     'e.deleted',
                     $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
@@ -528,153 +440,8 @@ class EventRepository extends Repository
      */
     public function getYearlyStatistics(int $stationUid = 0, int $maxYears = 0): array
     {
-        $rows = $this->getEffectiveStatisticsRows($stationUid);
-        $raw = [];
-        $typeCountsByYearAndCategory = [];
-
-        foreach ($rows as $row) {
-            $year = (int)($row['year'] ?? 0);
-            if ($year <= 0) {
-                continue;
-            }
-
-            $useKeywordEscalation = (int)($row['enable_keyword_escalation'] ?? 0) === 1
-                && (int)($row['keyword_uid'] ?? 0) > 0;
-
-            $categoryUid = (int)($useKeywordEscalation ? ($row['keyword_cat_uid'] ?? 0) : ($row['type_cat_uid'] ?? 0));
-            $categoryTitle = trim((string)($useKeywordEscalation ? ($row['keyword_cat_title'] ?? '') : ($row['type_cat_title'] ?? '')));
-            $categoryColor = trim((string)($useKeywordEscalation ? ($row['keyword_cat_color'] ?? '') : ($row['type_cat_color'] ?? '')));
-            $effectiveTypeTitle = trim((string)($useKeywordEscalation ? ($row['keyword_title'] ?? '') : ($row['type_title'] ?? '')));
-
-            if (!isset($raw[$year][$categoryUid])) {
-                $raw[$year][$categoryUid] = [
-                    'uid' => $categoryUid,
-                    'title' => $categoryTitle !== '' ? $categoryTitle : '– ohne Kategorie –',
-                    'color' => $categoryColor !== '' ? $categoryColor : '#95a5a6',
-                    'count' => 0,
-                    'duration_sum_sec' => 0,
-                    'duration_count' => 0,
-                ];
-            }
-
-            $raw[$year][$categoryUid]['count']++;
-
-            $durationSeconds = $this->calculateDurationSeconds(
-                $row['start'] ?? null,
-                $row['end'] ?? null
-            );
-            if ($durationSeconds !== null) {
-                $raw[$year][$categoryUid]['duration_sum_sec'] += $durationSeconds;
-                $raw[$year][$categoryUid]['duration_count']++;
-            }
-
-            if ($effectiveTypeTitle !== '') {
-                $typeCountsByYearAndCategory[$year][$categoryUid][$effectiveTypeTitle] =
-                    ($typeCountsByYearAndCategory[$year][$categoryUid][$effectiveTypeTitle] ?? 0) + 1;
-            }
-        }
-
-        $statistics = [];
-        foreach ($raw as $year => $categories) {
-            uasort(
-                $categories,
-                static fn(array $left, array $right): int => strcasecmp($left['title'], $right['title'])
-            );
-
-            $categories = array_values($categories);
-            $total = array_sum(array_column($categories, 'count'));
-            foreach ($categories as &$cat) {
-                $cat['percent'] = $total > 0 ? round($cat['count'] / $total * 100, 1) : 0.0;
-                $avgDurationSeconds = $cat['duration_count'] > 0
-                    ? (int)round($cat['duration_sum_sec'] / $cat['duration_count'])
-                    : null;
-                $cat['avgDuration'] = $this->formatDurationSeconds($avgDurationSeconds);
-                $cat['types'] = $this->buildTypeStatistics(
-                    $typeCountsByYearAndCategory[$year][$cat['uid']] ?? [],
-                    $cat['count']
-                );
-            }
-            unset($cat);
-
-            $svgPaths = [];
-            $cx = 110;
-            $cy = 110;
-            $r = 100;
-            if (count($categories) === 1) {
-                $svgPaths[] = [
-                    'type' => 'circle',
-                    'color' => $categories[0]['color'],
-                    'title' => $categories[0]['title'],
-                    'count' => $categories[0]['count'],
-                    'percent' => $categories[0]['percent'],
-                    'categoryUid' => $categories[0]['uid'],
-                ];
-            } else {
-                $startAngle = -M_PI / 2;
-                foreach ($categories as $cat) {
-                    $sliceAngle = $total > 0 ? ($cat['count'] / $total * 2 * M_PI) : 0;
-                    $endAngle = $startAngle + $sliceAngle;
-                    $x1 = round($cx + $r * cos($startAngle), 3);
-                    $y1 = round($cy + $r * sin($startAngle), 3);
-                    $x2 = round($cx + $r * cos($endAngle), 3);
-                    $y2 = round($cy + $r * sin($endAngle), 3);
-                    $largeArc = $sliceAngle > M_PI ? 1 : 0;
-                    $svgPaths[] = [
-                        'type' => 'path',
-                        'color' => $cat['color'],
-                        'd' => 'M ' . $cx . ' ' . $cy . ' L ' . $x1 . ' ' . $y1
-                            . ' A ' . $r . ' ' . $r . ' 0 ' . $largeArc . ' 1 ' . $x2 . ' ' . $y2 . ' Z',
-                        'title' => $cat['title'],
-                        'count' => $cat['count'],
-                        'percent' => $cat['percent'],
-                        'categoryUid' => $cat['uid'],
-                    ];
-                    $startAngle = $endAngle;
-                }
-            }
-
-            $statistics[$year] = [
-                'total' => $total,
-                'categories' => $categories,
-                'svgPaths' => $svgPaths,
-            ];
-        }
-
-        $yearlyTotals = $this->getYearlyTotalDurations($stationUid);
-        foreach ($yearlyTotals as $year => $totalSec) {
-            if (isset($statistics[$year])) {
-                $statistics[$year]['yearTotalDuration'] = $this->formatDurationSeconds($totalSec);
-            }
-        }
-
-        foreach (array_keys($statistics) as $year) {
-            $prevYear = $year - 1;
-            if (!isset($statistics[$prevYear])) {
-                continue;
-            }
-            $current = $statistics[$year]['total'];
-            $previous = $statistics[$prevYear]['total'];
-            if ($previous <= 0) {
-                continue;
-            }
-            $diff = $current - $previous;
-            $percent = round(abs($diff) / $previous * 100, 1);
-            $percentFormatted = str_replace('.', ',', (string)$percent);
-            if ($diff > 0) {
-                $label = sprintf('+%s %% mehr als %d (%d Einsätze)', $percentFormatted, $prevYear, $previous);
-            } elseif ($diff < 0) {
-                $label = sprintf('−%s %% weniger als %d (%d Einsätze)', $percentFormatted, $prevYear, $previous);
-            } else {
-                $label = sprintf('gleich viele Einsätze wie %d', $prevYear);
-            }
-            $statistics[$year]['yearCompare'] = $label;
-        }
-
-        if ($maxYears > 0) {
-            $statistics = array_slice($statistics, 0, $maxYears, true);
-        }
-
-        return $statistics;
+        $rows = $this->getEffectiveStatisticsRows($stationUid, $maxYears);
+        return \nkfire\RescueReports\Service\StatisticsService::yearly($rows, $maxYears);
     }
 
     /**
@@ -709,6 +476,7 @@ class EventRepository extends Repository
             )
             ->from('tx_rescuereports_domain_model_event', 'e')
             ->where(
+                $this->storageConstraint($queryBuilder),
                 $queryBuilder->expr()->eq('e.deleted', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
                 $queryBuilder->expr()->eq('e.hidden', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
                 $queryBuilder->expr()->isNotNull('e.start')
@@ -777,157 +545,10 @@ class EventRepository extends Repository
             'monthCounts' => $raw,
             'maxCount' => $maxCnt,
             'mobileRows' => $mobileRows,
-            'svgBarChart' => $this->buildMonthlyBarChartSvg($raw, $years, $maxCnt),
+            'svgBarChart' => ChartBuilder::monthly($raw, $years, $maxCnt),
         ];
     }
 
-    /**
-     * Berechnet die SVG-Daten für das gruppierte Balkendiagramm (Monat × Jahr).
-     *
-     * @param array<int,array<int,int>> $raw    [year => [month => count]]
-     * @param int[]                     $years  Jahresliste (absteigende Reihenfolge)
-     * @param int                       $maxCnt Höchstwert über alle Monate/Jahre
-     * @return array
-     */
-    private function buildMonthlyBarChartSvg(array $raw, array $years, int $maxCnt): array
-    {
-        $W = 700;
-        $H = 300;
-        $mL = 45;
-        $mB = 55;
-        $mT = 15;
-        $mR = 15;
-        $plotW = $W - $mL - $mR;
-        $plotH = $H - $mB - $mT;
-
-        $yearColors = ['#3498db', '#e67e22', '#2ecc71', '#9b59b6', '#e74c3c', '#1abc9c', '#f39c12', '#34495e'];
-        $monthNames = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-        $nYears = count($years);
-        $groupW = $plotW / 12;
-        $barW = $nYears > 0 ? max(3.0, ($groupW - 4) / $nYears - 1) : $groupW - 4;
-        $yScale = $maxCnt > 0 ? $plotH / $maxCnt : 1.0;
-
-        $step = $maxCnt > 0 ? (int)ceil($maxCnt / 5) : 1;
-        $gridLines = [];
-        for ($v = $step; $v <= $maxCnt; $v += $step) {
-            $y = round($mT + $plotH - $v * $yScale, 2);
-            $gridLines[] = [
-                'x1' => $mL,
-                'y1' => $y,
-                'x2' => $mL + $plotW,
-                'y2' => $y,
-                'label' => $v,
-                'labelX' => $mL - 4,
-                'labelY' => $y + 4,
-            ];
-        }
-
-        $bars = [];
-        foreach ($years as $yi => $year) {
-            $color = $yearColors[$yi % count($yearColors)];
-            for ($m = 1; $m <= 12; $m++) {
-                $cnt = $raw[$year][$m] ?? 0;
-                $bH = round($cnt * $yScale, 2);
-                $x = round($mL + ($m - 1) * $groupW + 2 + $yi * ($barW + 1), 2);
-                $y = round($mT + $plotH - $bH, 2);
-                $bars[] = [
-                    'x' => $x,
-                    'y' => $y,
-                    'width' => round($barW, 2),
-                    'height' => max(0.5, $bH),
-                    'color' => $color,
-                    'tooltip' => $monthNames[$m - 1] . ' ' . $year . ': ' . $cnt,
-                ];
-            }
-        }
-
-        $monthLabels = [];
-        for ($m = 1; $m <= 12; $m++) {
-            $monthLabels[] = [
-                'x' => round($mL + ($m - 1) * $groupW + $groupW / 2, 2),
-                'y' => $mT + $plotH + 14,
-                'text' => $monthNames[$m - 1],
-            ];
-        }
-
-        $legendTotalW = $nYears * 65;
-        $legendStartX = $mL + ($plotW - $legendTotalW) / 2;
-        $legend = [];
-        foreach ($years as $yi => $year) {
-            $lx = round($legendStartX + $yi * 65, 2);
-            $ly = $H - 14;
-            $legend[] = [
-                'rx' => $lx,
-                'ry' => $ly - 9,
-                'color' => $yearColors[$yi % count($yearColors)],
-                'tx' => $lx + 13,
-                'ty' => $ly,
-                'label' => (string)$year,
-            ];
-        }
-
-        return [
-            'viewBox' => "0 0 $W $H",
-            'axisLeft' => $mL,
-            'axisBottom' => $mT + $plotH,
-            'axisRight' => $mL + $plotW,
-            'gridLines' => $gridLines,
-            'monthLabels' => $monthLabels,
-            'bars' => $bars,
-            'legend' => $legend,
-        ];
-    }
-
-    /**
-     * Liefert die Summe der Einsatzdauern (in Sekunden) je Jahr.
-     * Kein JOIN auf die Typ-MM-Tabelle, damit Events mit mehreren Typen nicht mehrfach gezählt werden.
-     *
-     * @return array<int, int|null> [$year => $totalSeconds]
-     */
-    private function getYearlyTotalDurations(int $stationUid = 0): array
-    {
-        $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)
-            ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
-
-        $platform = $queryBuilder->getConnection()->getDatabasePlatform();
-        $yearSql = $this->getYearSql('e.start', $platform);
-        $durationSql = $this->getDurationSecondsSql('e.start', 'e.end', $platform);
-
-        $queryBuilder
-            ->addSelectLiteral(
-                $yearSql . ' AS year',
-                'SUM(' . $durationSql . ') AS total_sec'
-            )
-            ->from('tx_rescuereports_domain_model_event', 'e')
-            ->where(
-                $queryBuilder->expr()->eq('e.deleted', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
-                $queryBuilder->expr()->eq('e.hidden', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
-                $queryBuilder->expr()->isNotNull('e.start'),
-                $queryBuilder->expr()->isNotNull('e.end')
-            );
-
-        if ($stationUid > 0) {
-            $queryBuilder
-                ->innerJoin('e', 'tx_rescuereports_event_station_mm', 'smm', 'e.uid = smm.uid_local')
-                ->andWhere(
-                    $queryBuilder->expr()->eq('smm.uid_foreign', $queryBuilder->createNamedParameter($stationUid, ParameterType::INTEGER))
-                );
-        }
-
-        $rows = $queryBuilder
-            ->groupBy('year')
-            ->orderBy('year', 'DESC')
-            ->executeQuery()
-            ->fetchAllAssociative();
-
-        $result = [];
-        foreach ($rows as $row) {
-            $year = (int)$row['year'];
-            $result[$year] = $row['total_sec'] !== null ? (int)$row['total_sec'] : null;
-        }
-
-        return $result;
-    }
 
     /**
      * Liefert alle Jahre (absteigend), in denen Einsätze vorhanden sind.
@@ -947,6 +568,7 @@ class EventRepository extends Repository
             ->addSelectLiteral($yearSql . ' AS year')
             ->from('tx_rescuereports_domain_model_event', 'e')
             ->where(
+                $this->storageConstraint($queryBuilder),
                 $queryBuilder->expr()->eq('e.deleted', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
                 $queryBuilder->expr()->eq('e.hidden', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
                 $queryBuilder->expr()->isNotNull('e.start')
@@ -969,25 +591,11 @@ class EventRepository extends Repository
         return array_map(static fn(array $row): int => (int)$row['year'], $rows);
     }
 
-    private function formatDurationSeconds(?int $seconds): string
-    {
-        if ($seconds === null || $seconds <= 0) {
-            return '—';
-        }
-
-        $hours = (int)($seconds / 3600);
-        $minutes = (int)(($seconds % 3600) / 60);
-
-        return $hours > 0
-            ? sprintf('%d Std. %02d Min.', $hours, $minutes)
-            : sprintf('%d Min.', $minutes);
-    }
-
     /**
      * Lädt die Rohdaten für die Statistik und liefert pro Einsatz genau einen Typ-Zweig:
      * bei aktivierter Stichworterhöhung den Escalation-Typ, sonst den normalen Alarmtyp.
      */
-    private function getEffectiveStatisticsRows(int $stationUid = 0): array
+    private function getEffectiveStatisticsRows(int $stationUid, int $maxYears): iterable
     {
         $qb = GeneralUtility::makeInstance(ConnectionPool::class)
             ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
@@ -1020,6 +628,7 @@ class EventRepository extends Repository
             ->leftJoin('kmm', 'tx_rescuereports_domain_model_type', 'keyword_t', 'kmm.uid_foreign = keyword_t.uid')
             ->leftJoin('keyword_t', 'tx_rescuereports_domain_model_category', 'keyword_cat', 'keyword_t.category = keyword_cat.uid')
             ->where(
+                $this->storageConstraint($qb),
                 $qb->expr()->eq('e.deleted', $qb->createNamedParameter(0, ParameterType::INTEGER)),
                 $qb->expr()->eq('e.hidden', $qb->createNamedParameter(0, ParameterType::INTEGER)),
                 $qb->expr()->isNotNull('e.start')
@@ -1051,68 +660,13 @@ class EventRepository extends Repository
                 );
         }
 
-        return $qb->executeQuery()->fetchAllAssociative();
-    }
-
-    /**
-     * @param array<string,int> $typeCounts
-     * @return array<int,array{title:string,count:int,percent:float}>
-     */
-    private function buildTypeStatistics(array $typeCounts, int $categoryCount): array
-    {
-        if ($typeCounts === []) {
-            return [];
-        }
-
-        arsort($typeCounts);
-
-        $result = [];
-        foreach ($typeCounts as $title => $count) {
-            $result[] = [
-                'title' => $title,
-                'count' => $count,
-                'percent' => $categoryCount > 0 ? round($count / $categoryCount * 100, 1) : 0.0,
-            ];
-        }
-
-        usort(
-            $result,
-            static function (array $left, array $right): int {
-                $countCompare = $right['count'] <=> $left['count'];
-                if ($countCompare !== 0) {
-                    return $countCompare;
-                }
-
-                return strcasecmp($left['title'], $right['title']);
+        if ($maxYears > 0) {
+            // Include the previous year for comparison even if it is not shown.
+            $years = array_slice($this->getAvailableYears($stationUid), 0, $maxYears + 1);
+            if ($years) {
+                $qb->andWhere($qb->expr()->gte('e.start', $qb->createNamedParameter(min($years) . '-01-01 00:00:00')));
             }
-        );
-
-        return $result;
-    }
-
-    private function calculateDurationSeconds($startValue, $endValue): ?int
-    {
-        $startTimestamp = $this->normalizeTimestamp($startValue);
-        $endTimestamp = $this->normalizeTimestamp($endValue);
-
-        if ($startTimestamp === null || $endTimestamp === null || $endTimestamp < $startTimestamp) {
-            return null;
         }
-
-        return $endTimestamp - $startTimestamp;
-    }
-
-    private function normalizeTimestamp($value): ?int
-    {
-        if ($value instanceof \DateTimeInterface) {
-            return $value->getTimestamp();
-        }
-
-        if (!is_string($value) || trim($value) === '') {
-            return null;
-        }
-
-        $timestamp = strtotime($value);
-        return $timestamp === false ? null : $timestamp;
+        return $qb->executeQuery()->iterateAssociative();
     }
 }

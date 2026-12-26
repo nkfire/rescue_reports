@@ -64,6 +64,9 @@ final class InitialDataWizard implements UpgradeWizardInterface
             return false;
         }
 
+        if ($this->getStorageParentPid() < 0) {
+            return false;
+        }
         if ($this->needsSysFolderMigration()) {
             return true;
         }
@@ -74,23 +77,7 @@ final class InitialDataWizard implements UpgradeWizardInterface
 
     private function needsSysFolderMigration(): bool
     {
-        $targetPid = $this->getStorageParentPid();
-        $existingTargetUid = $targetPid > 0 ? $this->findExistingSysFolderUid($targetPid) : false;
-        $existingAnyUid = $this->findExistingSysFolderUid();
-
-        if ($targetPid > 0 && $existingTargetUid === false && $existingAnyUid !== false) {
-            return true;
-        }
-
-        if ($existingAnyUid === false) {
-            return true;
-        }
-
-        if ($targetPid <= 0) {
-            return false;
-        }
-
-        return (int)$existingAnyUid !== (int)$existingTargetUid;
+        return $this->findExistingSysFolderUid() === false;
     }
 
     public function getPrerequisites(): array
@@ -138,25 +125,16 @@ final class InitialDataWizard implements UpgradeWizardInterface
 
         $targetPid = $this->getStorageParentPid();
 
+        if ($targetPid < 0) {
+            return 0;
+        }
         $existingUid = $this->findExistingSysFolderUid($targetPid);
 
         if ($existingUid !== false && $existingUid > 0) {
             return (int)$existingUid;
         }
 
-        $legacyUid = $this->findExistingSysFolderUid();
-        if ($legacyUid !== false && $legacyUid > 0 && $targetPid > 0) {
-            $connection->update(
-                'pages',
-                [
-                    'pid' => $targetPid,
-                    'tstamp' => time(),
-                ],
-                ['uid' => (int)$legacyUid]
-            );
-
-            return (int)$legacyUid;
-        }
+        // A matching folder may belong to another site. Never reparent it.
 
         $folderTitle = $this->getLanguageService()->sL(
             'LLL:EXT:rescue_reports/Resources/Private/Language/locallang_db.xlf:wizard.initialData.sysfolderTitle'
@@ -230,7 +208,9 @@ final class InitialDataWizard implements UpgradeWizardInterface
                 }
             }
 
-            sort($siteRootPageIds);
+            if (count($siteRootPageIds) > 1) {
+                return -1;
+            }
             if ($siteRootPageIds !== []) {
                 return (int)$siteRootPageIds[0];
             }

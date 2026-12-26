@@ -1,6 +1,8 @@
 <f:layout name="Default" />
 
 <f:section name="main">
+<div class="rr-extension">
+  <f:if condition="{settings.templateVariant} == 'cards-foundation'"><f:variable name="isFoundation" value="1" /></f:if>
   <f:variable name="cardImageClass" value="card-img-format" />
   <f:variable name="cardImageStyle" value="" />
   <f:variable name="cardImageRatio" value="{settings.cardImageRatio}" />
@@ -23,9 +25,9 @@
   ========================== -->
   <f:if condition="{events}">
     <f:then>
-      <div class="cards-grid row">
+      <div class="cards-grid row {f:if(condition: isFoundation, then: 'grid-x grid-margin-x')}">
         <f:for each="{events}" as="event">
-          <div class="col-md-4 col-sm-6 col-xs-12 mb-4 rescue-card-item">
+          <div class="col-md-4 col-sm-6 col-xs-12 mb-4 rescue-card-item {f:if(condition: isFoundation, then: 'cell small-12 medium-6 large-4 columns')}">
             <div class="card h-100">
 
               <!-- Card Image (Hero) with Fallback -->
@@ -167,4 +169,5 @@
     </f:else>
   </f:if>
 
+</div>
 </f:section>

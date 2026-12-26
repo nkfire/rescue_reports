@@ -87,7 +87,7 @@ return [
         ],
         'location' => [
             'label' => 'Einsatzort',
-            'config' => ['type' => 'input', 'eval' => 'trim', 'default' => "Stadt, Straße // BAB 9, Richtung ...",],
+            'config' => ['type' => 'input', 'eval' => 'trim', 'placeholder' => 'Ort, Straße oder Straßenabschnitt',],
         ],
         'latitude' => [
             'label' => 'Breitengrad (Latitude)',
@@ -111,7 +111,7 @@ return [
         ],
         'number' => [
             'label' => 'Einsatznummer (optional)',
-            'config' => ['type' => 'input', 'eval' => 'trim', 'placeholder' => '26/123', 'max' => 6, 'default' => '26/'],
+            'config' => ['type' => 'input', 'eval' => 'trim', 'placeholder' => 'JJ/NNN', 'max' => 255, 'default' => ''],
         ],
         'description' => [
             'label' => 'Einsatzbericht',
@@ -260,7 +260,7 @@ return [
             ],
         ],
         'disable_detail' => [
-            'label' => 'Detailansicht deaktivieren',
+            'label' => 'Nur Listenansicht (ohne Detailseite, Karte, Cards und RSS)',
             'config' => [
                 'type' => 'check',
                 'items' => [

@@ -10,8 +10,8 @@
         <item>
             <title>{event.title}</title>
             <f:if condition="{detailPageUid}">
-                <link>{f:uri.action(action: 'show', arguments: {event: event}, pageUid: detailPageUid, absolute: '1')}</link>
-                <guid isPermaLink="true">{f:uri.action(action: 'show', arguments: {event: event}, pageUid: detailPageUid, absolute: '1')}</guid>
+                <link>{f:uri.action(action: 'show', pluginName: 'Eventlist', arguments: {event: event}, pageUid: detailPageUid, absolute: '1')}</link>
+                <guid isPermaLink="true">{f:uri.action(action: 'show', pluginName: 'Eventlist', arguments: {event: event}, pageUid: detailPageUid, absolute: '1')}</guid>
             </f:if>
             <f:if condition="!{detailPageUid}">
                 <guid isPermaLink="false">urn:rescuereports:event:{event.uid}</guid>

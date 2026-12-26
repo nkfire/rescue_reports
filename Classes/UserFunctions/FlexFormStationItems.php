@@ -14,11 +14,7 @@ class FlexFormStationItems
         $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)
             ->getQueryBuilderForTable('tx_rescuereports_domain_model_station');
 
-        $queryBuilder->expr()->eq(
-            'station.exclude_from_filter',
-            $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
-        );
-
+        // A station hidden in the public dropdown may still be a fixed backend preset.
         $rows = $queryBuilder
             ->select(
                 'station.uid',

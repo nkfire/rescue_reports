@@ -25,7 +25,6 @@ class Event extends AbstractEntity
 
     /**
      * @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Station>
-     * @TYPO3\CMS\Extbase\Annotation\ORM\Cascade("remove")
      * @TYPO3\CMS\Extbase\Annotation\ORM\Lazy
      */
     protected ObjectStorage $stations;
@@ -301,20 +300,10 @@ class Event extends AbstractEntity
 
     public function getDuration(): string
     {
-        if (!$this->start instanceof \DateTimeInterface || !$this->end instanceof \DateTimeInterface) {
-            return '';
-        }
-
-        $diff = $this->start->diff($this->end);
-
-        $hours = ($diff->days * 24) + $diff->h;
-        $minutes = $diff->i;
-
-        if ($hours > 0) {
-            return sprintf('%d Std. %02d Min.', $hours, $minutes);
-        }
-
-        return sprintf('%d Min.', $minutes);
+        return \nkfire\RescueReports\Service\EventDuration::format(
+            \nkfire\RescueReports\Service\EventDuration::seconds($this->start, $this->end),
+            ''
+        );
     }
 
     protected string $slug = '';

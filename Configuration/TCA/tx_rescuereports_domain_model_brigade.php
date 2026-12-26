@@ -38,7 +38,7 @@ return [
             'config' => [
                 'type' => 'input',
                 'eval' => 'trim,required',                
-                'default' => 'Feuerwehr Stadt ...'
+                'placeholder' => 'Feuerwehr Stadt ...'
                 ]
             ],
         'stations' => [

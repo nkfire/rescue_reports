@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 – 2026-12-26
+
+- Stadtweite Auswahl und Stationssuche vereinheitlicht, Jahreswechsel und Archivgrenzen korrigiert.
+- Deaktivierte Detailseiten aus Volltextsuche im Berichtstext, Karte, RSS und Cards ausgenommen. Der Listeneintrag bleibt über öffentliche Kurzfelder auffindbar.
+- Stationsnummern gesammelt berechnet. Jahresstatistik, Einsatzdauer, Filter, Diagramme, Fahrzeuggruppierung und Metadaten in eigene Dienste aufgeteilt.
+- Individuelle Fahrzeugnamen und veröffentlichte URLs bei Bearbeitungen erhalten. Beispielwerte aus Eingabefeldern entfernt.
+- Mehrfach definierte Sprachschlüssel, alte Hilfsklassen, doppelte Icons und ungenutzte Frontend-Bibliotheken bereinigt.
+- Neue PHP-Regressionstests und [Hinweise zum Update](Documentation/Upgrade-1.3.0.md). Datenbankschema unverändert.
+
 ## 1.2.0 – 2026-08-31
 
 Erste stabile Veröffentlichung auf Basis von 1.1.5.
