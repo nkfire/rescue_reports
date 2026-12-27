@@ -44,10 +44,14 @@ rescueReportsRss {
         select {
             orderBy = sorting
             where = colPos = 0 AND CType = 'rescuereports_rss'
+            max = 1
         }
+        # Nur das Plugin ausgeben. Der Rahmen von fluid_styled_content macht das XML ungültig.
+        renderObj =< tt_content.rescuereports_rss.20
     }
 }
 
 [rescueReportsV11]
 rescueReportsRss.10.select.where = colPos = 0 AND list_type = 'rescuereports_rss'
+rescueReportsRss.10.renderObj =< tt_content.list.20.rescuereports_rss
 [END]

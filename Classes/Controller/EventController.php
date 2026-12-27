@@ -12,9 +12,12 @@ use nkfire\RescueReports\Service\EventFilter;
 use nkfire\RescueReports\Service\EventNumberService;
 use nkfire\RescueReports\Service\VehicleGroupingService;
 use nkfire\RescueReports\PageTitle\EventPageTitleProvider;
-use TYPO3\CMS\Core\Http\HtmlResponse;
+use TYPO3\CMS\Core\Http\PropagateResponseException;
 use TYPO3\CMS\Core\Page\AssetCollector;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Extbase\Mvc\RequestInterface;
+use TYPO3\CMS\Extbase\Property\Exception\TargetNotFoundException;
+use TYPO3\CMS\Frontend\Controller\ErrorController;
 
 class EventController extends ActionController
 {
@@ -28,6 +31,28 @@ class EventController extends ActionController
     ) {
         $this->eventRepository = $eventRepository;
         $this->stationRepository = $stationRepository;
+    }
+
+    /**
+     * Gelöschte, versteckte oder unbekannte Einsätze liefern 404 statt einer Fehlermeldung mit Status 200.
+     */
+    public function processRequest(RequestInterface $request): ResponseInterface
+    {
+        try {
+            return parent::processRequest($request);
+        } catch (TargetNotFoundException $exception) {
+            $this->throwNotFound($request);
+        }
+    }
+
+    /**
+     * Nutzt die 404-Seite der Site-Konfiguration, sofern eine eingerichtet ist.
+     */
+    private function throwNotFound(RequestInterface $request): never
+    {
+        $response = GeneralUtility::makeInstance(ErrorController::class)
+            ->pageNotFoundAction($GLOBALS['TYPO3_REQUEST'] ?? $request, 'Einsatzbericht nicht gefunden.');
+        throw new PropagateResponseException($response, 1798301001);
     }
 
     /**
@@ -402,7 +427,7 @@ class EventController extends ActionController
     {
         $event = $this->eventRepository->findByUid($event->getUid());
         if (!$event instanceof Event || $event->isDisableDetail()) {
-            throw new \TYPO3\CMS\Core\Http\PropagateResponseException(new HtmlResponse('', 404), 1798301001);
+            $this->throwNotFound($this->request);
         }
         $this->titleProvider->setEvent($event);
         $groupedVehicleData = VehicleGroupingService::group($event);

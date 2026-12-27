@@ -40,7 +40,7 @@
                         </TCEforms>
                     </settings.station>
 
-                    <maxCount>
+                    <settings.maxCount>
                         <TCEforms>
                             <label>Max. Anzahl Einträge</label>
                             <config>
@@ -50,9 +50,9 @@
                                 <default>20</default>
                             </config>
                         </TCEforms>
-                    </maxCount>
+                    </settings.maxCount>
 
-                    <detailPageUid>
+                    <settings.detailPageUid>
                         <TCEforms>
                             <label>Seite für Einsatz-Detailansicht</label>
                             <config>
@@ -64,7 +64,7 @@
                                 <maxitems>1</maxitems>
                             </config>
                         </TCEforms>
-                    </detailPageUid>
+                    </settings.detailPageUid>
 
                 </el>
             </ROOT>
