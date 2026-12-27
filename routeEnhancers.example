@@ -24,6 +24,8 @@ routeEnhancers:
           event_slug: event
     requirements:
       station: '[A-Za-z0-9_-]+'
+      # Slugs enthalten Schrägstriche, z. B. 2026-11-20/brand/titel
+      event_slug: '.+'
     aspects:
       station:
         type: PersistedAliasMapper
