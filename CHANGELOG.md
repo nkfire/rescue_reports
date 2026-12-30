@@ -14,12 +14,13 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 - Unbekannte, versteckte und gelöschte Einsätze liefern HTTP 404 statt einer Fehlermeldung mit Status 200. Eine 404-Seite aus der Site-Konfiguration wird verwendet, auch bei deaktivierter Detailansicht.
 - TYPO3 11.5: Maximale Anzahl und Detailseite im RSS-Plugin wirken wieder.
 - Das Bild für leere Einsatzlisten liegt in der Extension und wird nicht mehr von einer externen Website geladen.
+- Umstieg von rescue_reports_v11 ohne Composer: Veraltete Autoload- und OPcache-Einträge führen nicht mehr zu einer dauerhaften Fehlermeldung. „Flush cache“ im Install Tool läuft durch.
 - Das Beispiel für den Route Enhancer erlaubt Slugs mit Schrägstrichen.
 
 ### Beim Update beachten
 
 - Von 1.3.0: kein zusätzlicher Schritt, Datenbankschema unverändert.
-- Von rescue_reports_v11 ohne Composer: Autoload neu erzeugen, sonst antwortet die Website mit HTTP 500. Der PHP-Namespace heißt jetzt `nkfire\RescueReports`.
+- Von rescue_reports_v11 ohne Composer: Direkt nach dem Austausch des Ordners im Install Tool **Flush cache**, **Dump autoload** und noch einmal **Flush cache** ausführen. Der PHP-Namespace heißt jetzt `nkfire\RescueReports`.
 - Von rescue_reports_v11: Im RSS-Plugin maximale Anzahl und Detailseite einmal neu setzen.
 - Einzelheiten stehen in den [Hinweisen zur Zusammenführung](Documentation/Test-1.4.0.md).
 

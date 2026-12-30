@@ -6,6 +6,9 @@ use TYPO3\CMS\Extbase\Utility\ExtensionUtility;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use nkfire\RescueReports\Controller\EventController;
 
+// Kein __DIR__: TYPO3 fasst diese Datei im Cache mit anderen zusammen.
+require_once ExtensionManagementUtility::extPath('rescue_reports') . 'Resources/Private/Php/ClassLoading.php';
+
 (static function (): void {
     $legacy = \nkfire\RescueReports\Compatibility\Core::isV11();
     $presets = &$GLOBALS['TYPO3_CONF_VARS']['RTE']['Presets'];
