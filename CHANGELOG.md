@@ -16,6 +16,7 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 - TYPO3 11.5: Maximale Anzahl und Detailseite im RSS-Plugin wirken wieder.
 - Das Bild für leere Einsatzlisten liegt in der Extension und wird nicht mehr von einer externen Website geladen.
 - Umstieg von rescue_reports_v11 ohne Composer: Veraltete Autoload- und OPcache-Einträge führen nicht mehr zu einer dauerhaften Fehlermeldung. „Flush cache“ im Install Tool läuft durch.
+- `composer.json` nennt alle benötigten TYPO3-Pakete.
 - Das Beispiel für den Route Enhancer erlaubt Slugs mit Schrägstrichen.
 
 ### Beim Update beachten

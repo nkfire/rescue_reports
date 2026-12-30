@@ -4,8 +4,16 @@
   "description": "Extbase-based TYPO3 extension for managing detailed incident reports for fire departments and emergency services with multiple locations and sub-units. // Extbase-basierte TYPO3-Extension zur Verwaltung detaillierter Einsatzberichte für Feuerwehren und BOS mit mehreren Standorten und Untereinheiten.",
   "license": "GPL-2.0-or-later",
   "require": {
+    "php": "^8.2",
+    "typo3/cms-backend": "11.5.* || ^12.4.20 || ^13.0 || ^14.0",
     "typo3/cms-core": "11.5.* || ^12.4.20 || ^13.0 || ^14.0",
-    "php": "^8.2"
+    "typo3/cms-extbase": "11.5.* || ^12.4.20 || ^13.0 || ^14.0",
+    "typo3/cms-fluid": "11.5.* || ^12.4.20 || ^13.0 || ^14.0",
+    "typo3/cms-frontend": "11.5.* || ^12.4.20 || ^13.0 || ^14.0"
+  },
+  "suggest": {
+    "typo3/cms-fluid-styled-content": "Rendering der Inhaltselemente ohne eigenes Sitepackage",
+    "typo3/cms-rte-ckeditor": "Texteditor mit Textbausteinen für Einsatzberichte"
   },
   "autoload": {
     "psr-4": {
