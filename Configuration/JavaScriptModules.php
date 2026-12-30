@@ -7,5 +7,6 @@ return [
     ],
     'imports' => [
         '@nkfire/rescue-reports/' => 'EXT:rescue_reports/Resources/Public/JavaScript/Ckeditor/',
+        '@nkfire/rescue-reports/form/' => 'EXT:rescue_reports/Resources/Public/JavaScript/Form/',
     ],
 ];

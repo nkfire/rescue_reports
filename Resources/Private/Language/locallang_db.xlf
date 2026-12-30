@@ -182,6 +182,12 @@
       <trans-unit id="mapZoom">
         <source>Standard-Zoomstufe (1–19)</source>
       </trans-unit>
+      <trans-unit id="stationFilter.label">
+        <source>Feuerwehr oder Ortsfeuerwehr suchen</source>
+      </trans-unit>
+      <trans-unit id="stationFilter.empty">
+        <source>Keine passende Feuerwehr gefunden.</source>
+      </trans-unit>
 
       <!-- RSS FlexForm Fields -->
       <trans-unit id="feedTitle">

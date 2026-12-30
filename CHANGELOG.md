@@ -7,6 +7,7 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 ### Neu
 
 - Eine Extension für TYPO3 11.5 bis 14. Unter TYPO3 11.5 bleiben die bisherigen Ansichten, Plugins und Texteditor-Funktionen aus 0.13.1 erhalten.
+- Suchfeld über der Auswahl der eingesetzten Einheiten im Einsatzbericht. Es findet Feuerwehren und Ortsfeuerwehren, auch ohne Umlaute. Bereits gewählte Einheiten bleiben beim Filtern erhalten.
 
 ### Behoben
 

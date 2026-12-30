@@ -31,6 +31,7 @@ Dies ist kein Assistent für ein gleichzeitiges Upgrade von TYPO3 11 auf 12–14
 - Je einen Bericht mit und ohne Stichworterhöhung öffnen. Detailansicht, Bild und Karte prüfen. Bei deaktivierter Detailseite HTTP 404 und Ausschluss aus Cards und RSS prüfen.
 - Unter 11.5 zusätzlich Kompaktliste, Nachtfilter, längsten und kürzesten Einsatz sowie die Jahresübersicht je Wehr prüfen.
 - Im Backend alle fünf Plugins öffnen, Einstellungen prüfen, Textbaustein einfügen, Fahrzeugzuordnung kontrollieren und Testbericht speichern. Vorhandener Slug bleibt erhalten.
+- Unter „Eingesetzte Einheiten“ nach einer Ortsfeuerwehr suchen, sie ankreuzen und mit aktivem Filter speichern. Alle vorher gewählten Einheiten bleiben gewählt.
 - RSS mit dem Seitentyp 100 und einem RSS-Inhaltselement prüfen. Der Feed enthält nur noch XML und berücksichtigt genau ein RSS-Inhaltselement je Seite.
 - Unter 11.5 im RSS-Inhaltselement die maximale Anzahl und die Detailseite einmal neu setzen und speichern. Beide Felder waren bisher wirkungslos.
 - Unbekannten oder versteckten Einsatz aufrufen. Erwartet wird HTTP 404 mit der 404-Seite der Site-Konfiguration, ebenso bei deaktivierter Detailseite.

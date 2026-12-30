@@ -187,6 +187,11 @@ return [
                 'MM' => 'tx_rescuereports_event_station_mm',
                 'size' => 10,
                 'maxitems' => 9999,
+                'fieldInformation' => [
+                    'rescueReportsStationFilter' => [
+                        'renderType' => 'rescueReportsStationFilter',
+                    ],
+                ],
             ],
         ],
        'vehicles' => [

@@ -58,6 +58,13 @@ $GLOBALS['TYPO3_CONF_VARS']['SYS']['routing']['aspects']['StationPrefixAspect'] 
     \nkfire\RescueReports\Routing\StationPrefixAspect::class;
 
 
+// Suchfeld über den eingesetzten Einheiten
+$GLOBALS['TYPO3_CONF_VARS']['SYS']['formEngine']['nodeRegistry'][1798700001] = [
+    'nodeName' => 'rescueReportsStationFilter',
+    'priority' => 40,
+    'class' => \nkfire\RescueReports\Form\FieldInformation\StationFilter::class,
+];
+
 if (\nkfire\RescueReports\Compatibility\Core::isV11()) {
     $GLOBALS['TYPO3_CONF_VARS']['SYS']['formEngine']['nodeRegistry'][] = [
         'nodeName' => 'eventVehicleAssignment',
