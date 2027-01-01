@@ -19,7 +19,6 @@ CKEDITOR.plugins.add('textSnippets', {
             ? TYPO3.settings.ajaxUrls['rescue_reports_snippets']
             : null;
 
-        console.log('TextSnippets Plugin - Init. AJAX URL:', ajaxUrl);
 
         function createModal() {
             if (modalCreated) return;
@@ -53,7 +52,6 @@ CKEDITOR.plugins.add('textSnippets', {
                 '</div>';
 
             document.body.insertAdjacentHTML('beforeend', modalHtml);
-            console.log('Modal HTML created and added to DOM');
         }
 
         function closeModal() {
@@ -62,19 +60,16 @@ CKEDITOR.plugins.add('textSnippets', {
 
             if (currentModal) {
                 currentModal.hide();
-                console.log('Modal closed via instance');
             } else {
                 modalEl.classList.remove('show');
                 modalEl.style.display = 'none';
                 var backdrop = document.querySelector('.modal-backdrop');
                 if (backdrop) backdrop.remove();
                 document.body.classList.remove('modal-open');
-                console.log('Modal closed via fallback');
             }
         }
 
         function openModal() {
-            console.log('openModal called. Snippets loaded:', loadedItems ? loadedItems.length : 0);
             createModal();
 
             var modalEl = document.getElementById('textSnippetsModal');
@@ -107,10 +102,8 @@ CKEDITOR.plugins.add('textSnippets', {
             // Befülle die Liste
             if (!loadedItems || loadedItems.length === 0) {
                 snippetsList.innerHTML = '<p class="text-muted"><em>(keine Textbausteine vorhanden)</em></p>';
-                console.log('No snippets to display');
             } else {
                 snippetsList.innerHTML = '';
-                console.log('Adding ' + loadedItems.length + ' snippets to list');
 
                 loadedItems.forEach(function (item, index) {
                     var div = document.createElement('div');
@@ -136,7 +129,6 @@ CKEDITOR.plugins.add('textSnippets', {
                     });
 
                     div.addEventListener('click', function () {
-                        console.log('Snippet selected:', item.title);
 
                         // Alte Auswahl entfernen
                         document.querySelectorAll('.snippet-item').forEach(function (el) {
@@ -159,7 +151,6 @@ CKEDITOR.plugins.add('textSnippets', {
             // Insert-Button Handler
             insertBtn.onclick = function () {
                 if (selectedSnippet) {
-                    console.log('Inserting snippet content:', selectedSnippet.title);
 
                     currentEditor.focus();
                     currentEditor.fire('saveSnapshot');
@@ -179,10 +170,8 @@ CKEDITOR.plugins.add('textSnippets', {
                         backdrop: true,
                         keyboard: true
                     });
-                    console.log('Opening Bootstrap 5 Modal');
                     currentModal.show();
                 } else {
-                    console.log('Bootstrap Modal not available, using fallback');
                     // Backdrop erstellen
                     var backdrop = document.querySelector('.modal-backdrop');
                     if (!backdrop) {
@@ -213,14 +202,11 @@ CKEDITOR.plugins.add('textSnippets', {
 
         // AJAX laden
         if (ajaxUrl) {
-            console.log('Loading snippets from AJAX...');
             fetch(ajaxUrl)
                 .then(function (r) {
-                    console.log('AJAX Response received, status:', r.status);
                     return r.json();
                 })
                 .then(function (items) {
-                    console.log('Snippets loaded successfully:', items.length, 'items');
                     loadedItems = items;
                 })
                 .catch(function (err) {
@@ -235,7 +221,6 @@ CKEDITOR.plugins.add('textSnippets', {
         // Button zur Toolbar hinzufügen
         var cmd = editor.addCommand('openTextSnippetsModal', {
             exec: function (editor) {
-                console.log('Command executed: openTextSnippetsModal');
                 openModal();
             }
         });
@@ -249,7 +234,6 @@ CKEDITOR.plugins.add('textSnippets', {
         });
 
 
-        console.log('TextSnippets Plugin initialized successfully');
     }
 });
 

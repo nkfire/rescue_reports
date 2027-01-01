@@ -35,6 +35,12 @@ Diese Extension bietet ein vorkonfiguriertes Site Set (`rescue_reports/rescue-re
 
 ---
 
+## Textbausteine im Backend
+
+Die Benutzergruppe benötigt Leserechte für die Tabelle `tx_rescuereports_domain_model_snippet` und für die Seite, auf der die Textbausteine liegen. Der Ordner muss innerhalb der Datenbankfreigaben der Gruppe liegen. Schreibrechte sind für die Auswahl im Editor nicht erforderlich. Einträge auf der obersten Ebene (PID 0) sehen nur Administratoren. Versteckte oder gelöschte Textbausteine bleiben ausgeblendet.
+
+TYPO3 filtert das HTML für Vorschau und Einfügen. Nicht unterstützte Formatierungen können entfallen. Der gespeicherte Textbaustein bleibt unverändert.
+
 ## Plugins
 
 ### 1. Einsatzliste (`tx_rescuereports_eventlist`)
