@@ -11,6 +11,11 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 - Eine Extension für TYPO3 11.5 bis 14. Unter TYPO3 11.5 bleiben die bisherigen Ansichten, Plugins und Texteditor-Funktionen aus 0.13.1 erhalten.
 - Suchfeld über der Auswahl der eingesetzten Einheiten im Einsatzbericht. Es findet Feuerwehren und Ortsfeuerwehren, auch ohne Umlaute. Bereits gewählte Einheiten bleiben beim Filtern erhalten.
 
+### Performance und Wartung
+
+- Bei einem ausgewählten Jahr laden Liste und Cards für die Statistik nur das gewählte Kalenderjahr und das Vergleichsjahr. Einsatztitel werden nur für den längsten oder kürzesten Einsatz benötigt.
+- Der neue Service `StatisticsViewData` bereitet die Statistikdaten für die Liste und das Statistik-Plugin auf. Die bisherigen Plugin-Aufrufe und Templates bleiben erhalten.
+
 ### Behoben
 
 - Die Ortswehr-Auswahl zeigt unter TYPO3 11 wieder Namen an. Gespeicherte IDs bleiben erhalten.

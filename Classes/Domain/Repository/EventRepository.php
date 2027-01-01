@@ -5,6 +5,7 @@ namespace nkfire\RescueReports\Domain\Repository;
 
 use nkfire\RescueReports\Compatibility\Database;
 use nkfire\RescueReports\Service\ChartBuilder;
+use nkfire\RescueReports\Service\StatisticsService;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use nkfire\RescueReports\Service\EventDuration;
 use nkfire\RescueReports\Service\EventNumberService;
@@ -440,8 +441,19 @@ class EventRepository extends Repository
      */
     public function getYearlyStatistics(int $stationUid = 0, int $maxYears = 0, bool $includeLongestOperation = false, bool $includeShortestOperation = false): array
     {
-        $rows = $this->getEffectiveStatisticsRows($stationUid, $maxYears);
-        return \nkfire\RescueReports\Service\StatisticsService::yearly($rows, $maxYears, $includeLongestOperation, $includeShortestOperation);
+        $rows = $this->getEffectiveStatisticsRows($stationUid, $maxYears, $includeLongestOperation || $includeShortestOperation);
+        return StatisticsService::yearly($rows, $maxYears, $includeLongestOperation, $includeShortestOperation);
+    }
+
+    /** Keep the preceding calendar year for comparison, never as a substitute for an empty year. */
+    public function getStatisticsForYear(int $year, int $stationUid = 0, bool $longest = false, bool $shortest = false): array
+    {
+        if ($year < 1000 || $year > 9999) {
+            return [];
+        }
+        $rows = $this->getEffectiveStatisticsRows($stationUid, 0, $longest || $shortest, $year);
+        $statistics = StatisticsService::yearly($rows, 0, $longest, $shortest);
+        return isset($statistics[$year]) ? [$year => $statistics[$year]] : [];
     }
 
     /**
@@ -609,7 +621,12 @@ class EventRepository extends Repository
      * Lädt die Rohdaten für die Statistik und liefert pro Einsatz genau einen Typ-Zweig:
      * bei aktivierter Stichworterhöhung den Escalation-Typ, sonst den normalen Alarmtyp.
      */
-    private function getEffectiveStatisticsRows(int $stationUid, int $maxYears): iterable
+    private function getEffectiveStatisticsRows(
+        int $stationUid,
+        int $maxYears,
+        bool $includeTitle,
+        ?int $year = null
+    ): iterable
     {
         $qb = GeneralUtility::makeInstance(ConnectionPool::class)
             ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
@@ -621,7 +638,6 @@ class EventRepository extends Repository
             'e.uid',
             'e.start',
             'e.end',
-            'e.title',
             'e.enable_keyword_escalation',
             'type_t.uid AS type_uid',
             'type_t.title AS type_title',
@@ -651,6 +667,10 @@ class EventRepository extends Repository
             ->orderBy('year', 'DESC')
             ->addOrderBy('e.uid', 'DESC');
 
+        if ($includeTitle) {
+            $qb->addSelect('e.title');
+        }
+
         $typeVisibilityConstraint = $qb->expr()->or(
             $qb->expr()->isNull('type_t.uid'),
             $qb->expr()->and(
@@ -675,7 +695,15 @@ class EventRepository extends Repository
                 );
         }
 
-        if ($maxYears > 0) {
+        if ($year !== null) {
+            // Filter on the datetime column itself so an index on start can be used.
+            $from = max(1000, $year - 1) . '-01-01 00:00:00';
+            $qb->andWhere($qb->expr()->gte('e.start', $qb->createNamedParameter($from)));
+            if ($year < 9999) {
+                $until = ($year + 1) . '-01-01 00:00:00';
+                $qb->andWhere($qb->expr()->lt('e.start', $qb->createNamedParameter($until)));
+            }
+        } elseif ($maxYears > 0) {
             // Include the previous year for comparison even if it is not shown.
             $years = array_slice($this->getAvailableYears($stationUid), 0, $maxYears + 1);
             if ($years) {

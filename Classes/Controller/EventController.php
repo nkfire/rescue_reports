@@ -9,6 +9,7 @@ use nkfire\RescueReports\Utility\CompactListBuilder;
 use Psr\Http\Message\ResponseInterface;
 use TYPO3\CMS\Extbase\Mvc\Controller\ActionController;
 use nkfire\RescueReports\Service\EventFilter;
+use nkfire\RescueReports\Service\StatisticsViewData;
 use nkfire\RescueReports\Service\EventNumberService;
 use nkfire\RescueReports\Service\VehicleGroupingService;
 use nkfire\RescueReports\PageTitle\EventPageTitleProvider;
@@ -28,6 +29,7 @@ class EventController extends ActionController
         StationRepository $stationRepository,
         private readonly EventNumberService $numbers,
         private readonly EventPageTitleProvider $titleProvider,
+        private readonly StatisticsViewData $statisticsViewData,
     ) {
         $this->eventRepository = $eventRepository;
         $this->stationRepository = $stationRepository;
@@ -96,9 +98,6 @@ class EventController extends ActionController
         $templateVariant     = $this->normalizeTemplateVariant((string)($this->settings['templateVariant'] ?? 'bootstrap'));
         $showStatistics      = (bool)($this->settings['showStatistics'] ?? false);
         $statisticsPosition  = (string)($this->settings['statisticsPosition'] ?? 'below');
-        $statisticsYears     = (int)($this->settings['statisticsYears'] ?? 0);
-        $showLongestOperation = (bool)($this->settings['showLongestOperation'] ?? false);
-        $showShortestOperation = (bool)($this->settings['showShortestOperation'] ?? false);
         $enableYearFilter    = (bool)($this->settings['enableYearFilter'] ?? false);
         $enableDateFilter    = (bool)($this->settings['enableDateFilter'] ?? false);
         $showStationFilter   = (bool)($this->settings['showStationFilter'] ?? true);
@@ -198,11 +197,7 @@ class EventController extends ActionController
 
         $statistics = [];
         if ($showStatistics && in_array($templateVariant, ['bootstrap', 'foundation'], true)) {
-            $statistics = $this->eventRepository->getYearlyStatistics($activeStationUid, $selectedYear > 0 ? 0 : $statisticsYears, $showLongestOperation, $showShortestOperation);
-            // Wenn ein konkretes Jahr ausgewählt ist, nur dieses Jahr in der Statistik anzeigen
-            if ($selectedYear > 0 && !empty($statistics)) {
-                $statistics = array_intersect_key($statistics, [$selectedYear => null]);
-            }
+            $statistics = $this->statisticsViewData->forList($activeStationUid, $selectedYear, $this->settings);
             if (!empty($statistics)) {
                 $this->registerStatisticsAssets($statistics);
             }
@@ -344,81 +339,12 @@ class EventController extends ActionController
     {
         $defaultStationUid = (int)($this->settings['station'] ?? 0);
         $stations = $this->stationRepository->findPrimaryBrigadeStations();
-        $allowedStationUids = [];
-        foreach ($stations as $stationRecord) {
-            $allowedStationUids[] = (int)$stationRecord->getUid();
-        }
-
         $stationUid = $this->resolveStation($stations, $station, $defaultStationUid);
-
-        $statisticsYears  = (int)($this->settings['statisticsYears'] ?? 0);
-        $showMonthlyChart = (bool)($this->settings['showMonthlyChart'] ?? true);
-        $showStationFilter = (bool)($this->settings['showStationFilter'] ?? true);
-        $showCategoryStatistics = (bool)($this->settings['showCategoryStatistics'] ?? true);
-        $showLongestOperation = (bool)($this->settings['showLongestOperation'] ?? false);
-        $showShortestOperation = (bool)($this->settings['showShortestOperation'] ?? false);
-        $showStationYearOverview = (bool)($this->settings['showStationYearOverview'] ?? false);
-        $needsYearlyStatistics = $showCategoryStatistics || $showLongestOperation || $showShortestOperation;
-        $statistics = $needsYearlyStatistics
-            ? $this->eventRepository->getYearlyStatistics(
-                $stationUid,
-                $statisticsYears,
-                $showLongestOperation,
-                $showShortestOperation
-            )
-            : [];
-        $monthlyStatistics = $showMonthlyChart
-            ? $this->eventRepository->getMonthlyStatistics($stationUid, $statisticsYears)
-            : [];
-
-        $stationName = '';
-        if ($stationUid > 0) {
-            $station = $this->stationRepository->findByUid($stationUid);
-            if ($station) {
-                $stationName = $station->getName();
-            }
+        $data = $this->statisticsViewData->forPlugin($stationUid, $stations, $this->settings);
+        if ($data['statistics'] || $data['showStationYearOverview'] || $data['showMonthlyChart']) {
+            $this->registerStatisticsAssets($data['statistics']);
         }
-        $statisticsTitleYear = count($statistics) === 1 ? (string)array_key_first($statistics) : '';
-
-        if (!empty($statistics) || $showStationYearOverview || $showMonthlyChart) {
-            $this->registerStatisticsAssets($statistics);
-        }
-
-        $stationYearOverview = [];
-        if ($showStationYearOverview) {
-            $stationYearOverview = $this->eventRepository->getStationYearOverview(
-                $allowedStationUids,
-                (int)date('Y')
-            );
-            $stationYearOverview['rows'] = [];
-            foreach ($stations as $stationRecord) {
-                $stationRecordUid = (int)$stationRecord->getUid();
-                $stationData = $stationYearOverview['stations'][$stationRecordUid] ?? [
-                    'count' => 0,
-                    'duration' => '—',
-                ];
-                $stationYearOverview['rows'][] = [
-                    'name' => $stationRecord->getName(),
-                    'count' => $stationData['count'],
-                    'duration' => $stationData['duration'],
-                ];
-            }
-        }
-
-        $this->view->assignMultiple([
-            'statistics'        => $statistics,
-            'monthlyStatistics' => $monthlyStatistics,
-            'showMonthlyChart'  => $showMonthlyChart,
-            'showCategoryStatistics' => $showCategoryStatistics,
-            'showStationYearOverview' => $showStationYearOverview,
-            'stationYearOverview' => $stationYearOverview,
-            'stationName'       => $stationName,
-            'statisticsTitleYear' => $statisticsTitleYear,
-            'stationUid'        => $stationUid,
-            'activeStationUid'  => $stationUid,
-            'stations'          => $stations,
-            'showStationFilter' => $showStationFilter,
-        ]);
+        $this->view->assignMultiple($data);
 
         return $this->htmlResponse();
     }
