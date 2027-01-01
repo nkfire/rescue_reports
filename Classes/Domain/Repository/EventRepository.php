@@ -287,9 +287,9 @@ class EventRepository extends Repository
         return $query->execute();
     }
 
-    private function getYearSql(string $field, AbstractPlatform $platform): string
+    private static function getYearSql(string $field, AbstractPlatform $platform): string
     {
-        if ($this->isSqlitePlatform($platform)) {
+        if (self::isSqlitePlatform($platform)) {
             return "CAST(strftime('%Y', $field) AS INTEGER)";
         }
 
@@ -306,7 +306,7 @@ class EventRepository extends Repository
 
     private function getMonthSql(string $field, AbstractPlatform $platform): string
     {
-        if ($this->isSqlitePlatform($platform)) {
+        if (self::isSqlitePlatform($platform)) {
             return "CAST(strftime('%m', $field) AS INTEGER)";
         }
 
@@ -326,7 +326,7 @@ class EventRepository extends Repository
      * use SQLitePlatform. Comparing the class name keeps this compatible without
      * relying on platform methods that TYPO3's DBAL 4 platform wrappers omit.
      */
-    private function isSqlitePlatform(AbstractPlatform $platform): bool
+    private static function isSqlitePlatform(AbstractPlatform $platform): bool
     {
         return str_ends_with(strtolower($platform::class), '\\sqliteplatform');
     }
@@ -465,7 +465,7 @@ class EventRepository extends Repository
             ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
 
         $platform = $queryBuilder->getConnection()->getDatabasePlatform();
-        $yearSql = $this->getYearSql('e.start', $platform);
+        $yearSql = self::getYearSql('e.start', $platform);
         $monthSql = $this->getMonthSql('e.start', $platform);
 
         $queryBuilder
@@ -561,14 +561,28 @@ class EventRepository extends Repository
         $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)
             ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
 
+        return self::queryYears($queryBuilder, $this->storageConstraint($queryBuilder), $stationUid);
+    }
+
+    /** FlexForms have no frontend plugin context. Offer years across report folders. */
+    public static function getPresetYears(): array
+    {
+        $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)
+            ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
+
+        return self::queryYears($queryBuilder, '1=1', 0);
+    }
+
+    private static function queryYears(QueryBuilder $queryBuilder, string $storage, int $stationUid): array
+    {
         $platform = $queryBuilder->getConnection()->getDatabasePlatform();
-        $yearSql = $this->getYearSql('e.start', $platform);
+        $yearSql = self::getYearSql('e.start', $platform);
 
         $queryBuilder
             ->addSelectLiteral($yearSql . ' AS year')
             ->from('tx_rescuereports_domain_model_event', 'e')
             ->where(
-                $this->storageConstraint($queryBuilder),
+                $storage,
                 $queryBuilder->expr()->eq('e.deleted', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
                 $queryBuilder->expr()->eq('e.hidden', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
                 $queryBuilder->expr()->isNotNull('e.start')
@@ -601,7 +615,7 @@ class EventRepository extends Repository
             ->getQueryBuilderForTable('tx_rescuereports_domain_model_event');
 
         $platform = $qb->getConnection()->getDatabasePlatform();
-        $yearSql = $this->getYearSql('e.start', $platform);
+        $yearSql = self::getYearSql('e.start', $platform);
 
         $qb->select(
             'e.uid',

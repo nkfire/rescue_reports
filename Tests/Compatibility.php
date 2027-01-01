@@ -101,6 +101,10 @@ foreach ([11, 12, 13, 14] as $version) {
         verify(str_contains($form, 'Legacy11/') === $legacy, 'FlexForm version');
         verify(is_file(str_replace('FILE:EXT:rescue_reports/', '', $form)), 'FlexForm file');
     }
+    $station = \nkfire\RescueReports\Compatibility\Core::selectItem('Zörbig', 7);
+    verify($station === ($legacy ? ['Zörbig', 7] : ['label' => 'Zörbig', 'value' => 7]), 'station options');
+    $year = \nkfire\RescueReports\Compatibility\Core::selectItem('2026', '2026');
+    verify($year === ($legacy ? ['2026', '2026'] : ['label' => '2026', 'value' => '2026']), 'year options');
     $preset = $GLOBALS['TYPO3_CONF_VARS']['RTE']['Presets']['rescue_reports'];
     verify(str_contains($preset, 'Legacy11/') === $legacy, 'RTE');
     verify(isset($GLOBALS['TCA']['tx_rescuereports_domain_model_image']) === $legacy, 'image table');

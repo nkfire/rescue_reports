@@ -107,10 +107,7 @@ class EventController extends ActionController
             $this->registerMap();
         }
         $mapPosition         = (string)($this->settings['mapPosition'] ?? 'below');
-        $yearFilterDefault = $this->settings['yearFilterDefault'] ?? 'all';
-        $selectedYear = $year === null
-            ? ($yearFilterDefault === 'current' ? (int)date('Y') : 0)
-            : max(0, min(9999, (int)$year));
+        $selectedYear = EventFilter::selectedYear($this->settings['yearFilterDefault'] ?? 'all', $year);
         $hasExplicitDateFilter = $enableDateFilter && ($dateFrom || $dateTo);
         $submittedSearchWord = $enableSearch ? trim((string)$searchWord) : '';
         $searchDateRange = EventFilter::searchDate($submittedSearchWord);
@@ -148,6 +145,12 @@ class EventController extends ActionController
         $availableYears = $enableYearFilter
             ? $this->eventRepository->getAvailableYears($activeStationUid)
             : [];
+
+        // Keep the selected year visible even if the filtered station has no matching reports.
+        if ($enableYearFilter && $selectedYear > 0 && !in_array($selectedYear, $availableYears, true)) {
+            $availableYears[] = $selectedYear;
+            rsort($availableYears, SORT_NUMERIC);
+        }
 
         if ($activeStationUid > 0) {
             if ($enableSearch && $searchWord !== '') {

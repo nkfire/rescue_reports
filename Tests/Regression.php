@@ -61,4 +61,13 @@ checkValue($extra[2026]['durationExtremes']['longest']['uid'], 1, 'longest');
 checkValue($extra[2026]['durationExtremes']['shortest']['uid'], 3, 'shortest');
 checkValue($extra[2026]['categories'][1]['totalDuration'], '1 Std. 20 Min.', 'category total');
 checkValue(isset($stats[2026]['durationExtremes']['longest']), false, 'optional extremes');
+checkValue(EventFilter::selectedYear('current', null), (int)date('Y'), 'dynamic year');
+checkValue(EventFilter::selectedYear('all', null), 0, 'all years');
+checkValue(EventFilter::selectedYear('2026', null), 2026, 'fixed year');
+checkValue(EventFilter::selectedYear(2026, null), 2026, 'integer preset');
+checkValue(EventFilter::selectedYear('2026', '0'), 0, 'explicit all overrides preset');
+checkValue(EventFilter::selectedYear('2026', '2025'), 2025, 'frontend selection wins');
+checkValue(EventFilter::selectedYear('2026x', null), 0, 'invalid preset');
+checkValue(EventFilter::period(null, null, EventFilter::selectedYear('2026', null), null, null, null),
+    ['2026-01-01', '2026-12-31'], 'archive year without date inputs');
 echo "$tests checks passed\n";

@@ -163,6 +163,7 @@
                             <config>
                                 <type>select</type>
                                 <renderType>selectSingle</renderType>
+                                <itemsProcFunc>nkfire\RescueReports\UserFunctions\FlexFormYearItems->addYears</itemsProcFunc>
                                 <items>
                                     <numIndex index="0">
                                         <numIndex index="0">Alle Jahre</numIndex>

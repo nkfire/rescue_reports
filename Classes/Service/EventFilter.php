@@ -5,6 +5,16 @@ namespace nkfire\RescueReports\Service;
 
 final class EventFilter
 {
+    /** A submitted 0 explicitly selects all years, even after a fixed preset. */
+    public static function selectedYear(int|string $preset, ?string $requested): int
+    {
+        $year = $requested ?? (string)$preset;
+        if ($requested === null && $year === 'current') {
+            return (int)date('Y');
+        }
+        return preg_match('/^[1-9][0-9]{3}$/D', $year) ? (int)$year : 0;
+    }
+
     /** Configured archive boundaries cannot be widened by a submitted form. */
     public static function period(mixed $from, mixed $to, int $year, ?string $inputFrom, ?string $inputTo, ?array $search): array
     {

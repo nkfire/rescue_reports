@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 namespace nkfire\RescueReports\UserFunctions;
-use Doctrine\DBAL\ParameterType;
 
+use Doctrine\DBAL\ParameterType;
+use nkfire\RescueReports\Compatibility\Core;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
@@ -60,17 +61,15 @@ class FlexFormStationItems
             ->fetchAllAssociative();
 
         foreach ($rows as $row) {
-            $label = $row['name'] ?? '';
-            $brigadeName = $row['brigade_name'] ?? '';
-
-            if ($brigadeName !== '') {
-                $label .= ' (' . $brigadeName . ')';
+            $label = trim((string)($row['name'] ?? ''));
+            if ($label === '') {
+                $label = 'Ortsfeuerwehr #' . (int)$row['uid'];
             }
-
-            $config['items'][] = [
-                'label' => $label,
-                'value' => (int)$row['uid'],
-            ];
+            $brigade = trim((string)($row['brigade_name'] ?? ''));
+            if ($brigade !== '') {
+                $label .= ' (' . $brigade . ')';
+            }
+            $config['items'][] = Core::selectItem($label, (int)$row['uid']);
         }
     }
 }

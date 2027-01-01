@@ -6,10 +6,14 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 
 ### Neu
 
+- In Einsatzliste und Cards lässt sich das Startjahr fest einstellen. Zur Auswahl stehen „Alle Jahre“, „Aktuelles Jahr“, das laufende und das vorherige Kalenderjahr sowie die Jahre sichtbarer Einsatzberichte aus allen Ordnern. Die Seitenausgabe berücksichtigt weiterhin die eingestellten Ordner und Datumsgrenzen. Für ein Jahresarchiv die bisherigen Von-/Bis-Werte entfernen.
+
 - Eine Extension für TYPO3 11.5 bis 14. Unter TYPO3 11.5 bleiben die bisherigen Ansichten, Plugins und Texteditor-Funktionen aus 0.13.1 erhalten.
 - Suchfeld über der Auswahl der eingesetzten Einheiten im Einsatzbericht. Es findet Feuerwehren und Ortsfeuerwehren, auch ohne Umlaute. Bereits gewählte Einheiten bleiben beim Filtern erhalten.
 
 ### Behoben
+
+- Die Ortswehr-Auswahl zeigt unter TYPO3 11 wieder Namen an. Gespeicherte IDs bleiben erhalten.
 
 - RSS-Feed: Der Seitentyp 100 liefert gültiges XML ohne HTML-Rahmen. Je Seite wird nur das erste RSS-Inhaltselement ausgegeben.
 - Unbekannte, versteckte und gelöschte Einsätze liefern HTTP 404 statt einer Fehlermeldung mit Status 200. Eine 404-Seite aus der Site-Konfiguration wird verwendet, auch bei deaktivierter Detailansicht.
