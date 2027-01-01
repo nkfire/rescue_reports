@@ -18,6 +18,8 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 
 ### Behoben
 
+- Beim Aktualisieren von 1.4.0 Alpha funktioniert der EventController auch mit einem zwischengespeicherten TYPO3-Container, der noch vier Argumente übergibt.
+
 - Die Textbausteinauswahl prüft die Leserechte für Tabelle und Ordner und filtert HTML für die Ausgabe im Editor. Bei fehlenden Einträgen die Rechte der Benutzergruppe gemäß README prüfen.
 - Der Texteditor unter TYPO3 11 protokolliert die AJAX-Adresse und die gewählten Titel nicht mehr in der Browserkonsole.
 

@@ -7,6 +7,11 @@ namespace nkfire\RescueReports\Tests;
 use nkfire\RescueReports\Domain\Model\Event;
 use nkfire\RescueReports\Controller\EventController;
 use nkfire\RescueReports\Domain\Repository\EventRepository;
+use nkfire\RescueReports\Domain\Repository\StationRepository;
+use nkfire\RescueReports\PageTitle\EventPageTitleProvider;
+use nkfire\RescueReports\Service\EventNumberService;
+use nkfire\RescueReports\Service\StatisticsViewData;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Http\PropagateResponseException;
 use TYPO3\CMS\Core\Http\Response;
 use TYPO3\CMS\Core\Http\ServerRequest;
@@ -98,10 +103,22 @@ $repository = new class extends EventRepository {
         return $this->result;
     }
 };
-$controller = (new \ReflectionClass(EventController::class))->newInstanceWithoutConstructor();
+// Exercise both the cached four-argument factory and the current DI signature.
+$stations = (new \ReflectionClass(StationRepository::class))->newInstanceWithoutConstructor();
+$args = [$repository, $stations, new EventNumberService($repository), new EventPageTitleProvider()];
+$controller = GeneralUtility::makeInstance(EventController::class, ...$args);
+$service = new \ReflectionProperty(EventController::class, 'statisticsViewData');
+if (!$service->getValue($controller) instanceof StatisticsViewData) {
+    throw new \RuntimeException('Missing statistics service after upgrade');
+}
+$injected = new StatisticsViewData($repository, $stations);
+$current = GeneralUtility::makeInstance(EventController::class, ...[...$args, $injected]);
+if ($service->getValue($current) !== $injected) {
+    throw new \RuntimeException('Injected statistics service was not used');
+}
+echo "Controller upgrade and injection OK\n";
 $request = new Request((new ServerRequest())->withAttribute('extbase', new ExtbaseRequestParameters()));
 (new \ReflectionProperty($controller, 'request'))->setValue($controller, $request);
-(new \ReflectionProperty($controller, 'eventRepository'))->setValue($controller, $repository);
 $requested = new Event();
 $requested->_setProperty('uid', 42);
 $blocked = new Event();

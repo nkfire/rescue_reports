@@ -6,7 +6,10 @@ declare(strict_types=1);
 // auf der Platte oder im OPcache. Beim Umstieg von rescue_reports_v11 fehlt darin der Namespace
 // nkfire\RescueReports. TYPO3 bricht dann ab, auch beim Leeren der Caches im Install Tool.
 (static function (): void {
-    if (class_exists(\nkfire\RescueReports\Compatibility\Core::class)) {
+    // Ein älterer 1.4.0-Autoloader kennt Core bereits, aber noch nicht den Statistikdienst.
+    if (class_exists(\nkfire\RescueReports\Compatibility\Core::class)
+        && class_exists(\nkfire\RescueReports\Service\StatisticsViewData::class)
+    ) {
         return;
     }
 

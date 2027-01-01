@@ -24,15 +24,19 @@ class EventController extends ActionController
 {
     protected EventRepository $eventRepository;
     protected StationRepository $stationRepository;
+    private readonly StatisticsViewData $statisticsViewData;
+
     public function __construct(
         EventRepository $eventRepository,
         StationRepository $stationRepository,
         private readonly EventNumberService $numbers,
         private readonly EventPageTitleProvider $titleProvider,
-        private readonly StatisticsViewData $statisticsViewData,
+        ?StatisticsViewData $statisticsViewData = null,
     ) {
         $this->eventRepository = $eventRepository;
         $this->stationRepository = $stationRepository;
+        // A cached TYPO3 container may still supply only the four original dependencies.
+        $this->statisticsViewData = $statisticsViewData ?? new StatisticsViewData($eventRepository, $stationRepository);
     }
 
     /**
