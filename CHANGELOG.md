@@ -18,6 +18,9 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 
 ### Behoben
 
+- Ungültige Filterwerte behalten die voreingestellte Ortswehr und das voreingestellte Jahr bei. „Alle“ lässt sich weiterhin ausdrücklich auswählen.
+- Suche und Jahresstatistik berücksichtigen nur sichtbare Stichworte und Kategorien. Ein sichtbarer Einsatz zählt auch dann, wenn eine zugehörige Bezeichnung ausgeblendet oder gelöscht wurde.
+
 - Die Ortswehr-Auswahl zeigt unter TYPO3 11 wieder Namen an. Gespeicherte IDs bleiben erhalten.
 
 - RSS-Feed: Der Seitentyp 100 liefert gültiges XML ohne HTML-Rahmen. Je Seite wird nur das erste RSS-Inhaltselement ausgegeben.

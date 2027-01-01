@@ -226,9 +226,9 @@ class EventRepository extends Repository
         if (trim($searchWord) !== '') {
             $queryBuilder
                 ->leftJoin('e', 'tx_rescuereports_event_type_mm', 'tm', 'tm.uid_local = e.uid')
-                ->leftJoin('tm', 'tx_rescuereports_domain_model_type', 't', 'tm.uid_foreign = t.uid')
+                ->leftJoin('tm', 'tx_rescuereports_domain_model_type', 't', 'tm.uid_foreign = t.uid AND t.hidden = 0 AND t.deleted = 0')
                 ->leftJoin('e', 'tx_rescuereports_event_keyword_escalation_mm', 'km', 'km.uid_local = e.uid AND e.enable_keyword_escalation = 1')
-                ->leftJoin('km', 'tx_rescuereports_domain_model_type', 'k', 'km.uid_foreign = k.uid');
+                ->leftJoin('km', 'tx_rescuereports_domain_model_type', 'k', 'km.uid_foreign = k.uid AND k.hidden = 0 AND k.deleted = 0');
             $like = '%' . $queryBuilder->escapeLikeWildcards($searchWord) . '%';
             $terms = [];
             foreach (['e.title', 'e.location', 'e.number', 't.title', 'k.title'] as $field) {
@@ -634,6 +634,7 @@ class EventRepository extends Repository
         $platform = $qb->getConnection()->getDatabasePlatform();
         $yearSql = self::getYearSql('e.start', $platform);
 
+        // Match only visible relations in the JOIN so missing labels never remove a visible event.
         $qb->select(
             'e.uid',
             'e.start',
@@ -653,11 +654,11 @@ class EventRepository extends Repository
             ->addSelectLiteral($yearSql . ' AS year')
             ->from('tx_rescuereports_domain_model_event', 'e')
             ->leftJoin('e', 'tx_rescuereports_event_type_mm', 'tmm', 'e.uid = tmm.uid_local')
-            ->leftJoin('tmm', 'tx_rescuereports_domain_model_type', 'type_t', 'tmm.uid_foreign = type_t.uid')
-            ->leftJoin('type_t', 'tx_rescuereports_domain_model_category', 'type_cat', 'type_t.category = type_cat.uid')
+            ->leftJoin('tmm', 'tx_rescuereports_domain_model_type', 'type_t', 'tmm.uid_foreign = type_t.uid AND type_t.hidden = 0 AND type_t.deleted = 0')
+            ->leftJoin('type_t', 'tx_rescuereports_domain_model_category', 'type_cat', 'type_t.category = type_cat.uid AND type_cat.hidden = 0 AND type_cat.deleted = 0')
             ->leftJoin('e', 'tx_rescuereports_event_keyword_escalation_mm', 'kmm', 'e.uid = kmm.uid_local')
-            ->leftJoin('kmm', 'tx_rescuereports_domain_model_type', 'keyword_t', 'kmm.uid_foreign = keyword_t.uid')
-            ->leftJoin('keyword_t', 'tx_rescuereports_domain_model_category', 'keyword_cat', 'keyword_t.category = keyword_cat.uid')
+            ->leftJoin('kmm', 'tx_rescuereports_domain_model_type', 'keyword_t', 'kmm.uid_foreign = keyword_t.uid AND keyword_t.hidden = 0 AND keyword_t.deleted = 0')
+            ->leftJoin('keyword_t', 'tx_rescuereports_domain_model_category', 'keyword_cat', 'keyword_t.category = keyword_cat.uid AND keyword_cat.hidden = 0 AND keyword_cat.deleted = 0')
             ->where(
                 $this->storageConstraint($qb),
                 $qb->expr()->eq('e.deleted', $qb->createNamedParameter(0, ParameterType::INTEGER)),
@@ -670,23 +671,6 @@ class EventRepository extends Repository
         if ($includeTitle) {
             $qb->addSelect('e.title');
         }
-
-        $typeVisibilityConstraint = $qb->expr()->or(
-            $qb->expr()->isNull('type_t.uid'),
-            $qb->expr()->and(
-                $qb->expr()->eq('type_t.deleted', $qb->createNamedParameter(0, ParameterType::INTEGER)),
-                $qb->expr()->eq('type_t.hidden', $qb->createNamedParameter(0, ParameterType::INTEGER))
-            )
-        );
-        $keywordVisibilityConstraint = $qb->expr()->or(
-            $qb->expr()->isNull('keyword_t.uid'),
-            $qb->expr()->and(
-                $qb->expr()->eq('keyword_t.deleted', $qb->createNamedParameter(0, ParameterType::INTEGER)),
-                $qb->expr()->eq('keyword_t.hidden', $qb->createNamedParameter(0, ParameterType::INTEGER))
-            )
-        );
-
-        $qb->andWhere($typeVisibilityConstraint, $keywordVisibilityConstraint);
 
         if ($stationUid > 0) {
             $qb->innerJoin('e', 'tx_rescuereports_event_station_mm', 'smm', 'e.uid = smm.uid_local')

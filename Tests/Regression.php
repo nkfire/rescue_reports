@@ -61,12 +61,24 @@ checkValue($extra[2026]['durationExtremes']['longest']['uid'], 1, 'longest');
 checkValue($extra[2026]['durationExtremes']['shortest']['uid'], 3, 'shortest');
 checkValue($extra[2026]['categories'][1]['totalDuration'], '1 Std. 20 Min.', 'category total');
 checkValue(isset($stats[2026]['durationExtremes']['longest']), false, 'optional extremes');
+$stations = [new class {
+    public function getUid(): int { return 7; }
+}];
+foreach ([null, '', 'not-a-number', '7x', '7,9', '-1', '00', '99', '999999999999999999999999'] as $input) {
+    checkValue(EventFilter::station($stations, $input, 5), 5, 'retain preset for missing or invalid station');
+}
+checkValue(EventFilter::station($stations, '0', 5), 0, 'explicit all stations');
+checkValue(EventFilter::station($stations, '7', 5), 7, 'visible station');
+
 checkValue(EventFilter::selectedYear('current', null), (int)date('Y'), 'dynamic year');
 checkValue(EventFilter::selectedYear('all', null), 0, 'all years');
 checkValue(EventFilter::selectedYear('2026', null), 2026, 'fixed year');
 checkValue(EventFilter::selectedYear(2026, null), 2026, 'integer preset');
 checkValue(EventFilter::selectedYear('2026', '0'), 0, 'explicit all overrides preset');
 checkValue(EventFilter::selectedYear('2026', '2025'), 2025, 'frontend selection wins');
+checkValue(EventFilter::selectedYear('2026', '2026x'), 2026, 'invalid year keeps preset');
+checkValue(EventFilter::selectedYear('current', ''), (int)date('Y'), 'empty input keeps dynamic year');
+checkValue(EventFilter::searchDate("2026-01\0-01"), null, 'invalid date input');
 checkValue(EventFilter::selectedYear('2026x', null), 0, 'invalid preset');
 checkValue(EventFilter::period(null, null, EventFilter::selectedYear('2026', null), null, null, null),
     ['2026-01-01', '2026-12-31'], 'archive year without date inputs');

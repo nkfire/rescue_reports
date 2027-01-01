@@ -132,7 +132,7 @@ class EventController extends ActionController
 
         $defaultStationUid = (int)($this->settings['defaultStation'] ?? 0);
         $stations = $this->stationRepository->findPrimaryBrigadeStations();
-        $activeStationUid = $this->resolveStation($stations, $station, $defaultStationUid);
+        $activeStationUid = EventFilter::station($stations, $station, $defaultStationUid);
         $activeStationName = '';
         if ($activeStationUid > 0) {
             $activeStation = $this->stationRepository->findByUid($activeStationUid);
@@ -282,23 +282,6 @@ class EventController extends ActionController
         $assets->addJavaScript('rr-map', 'EXT:rescue_reports/Resources/Public/Js/map.js');
     }
 
-    private function resolveStation(iterable $stations, ?string $value, int $default): int
-    {
-        if ($value === null || $value === '') {
-            return $default;
-        }
-        $uid = $this->normalizeRecordUid($value);
-        if ($uid === 0) {
-            return 0;
-        }
-        foreach ($stations as $station) {
-            if ($uid === (int)$station->getUid()) {
-                return $uid;
-            }
-        }
-        return $default;
-    }
-
     /**
      * RSS 2.0-Feed der neuesten Einsätze, optional gefiltert nach Ortsfeuerwehr
      */
@@ -339,7 +322,7 @@ class EventController extends ActionController
     {
         $defaultStationUid = (int)($this->settings['station'] ?? 0);
         $stations = $this->stationRepository->findPrimaryBrigadeStations();
-        $stationUid = $this->resolveStation($stations, $station, $defaultStationUid);
+        $stationUid = EventFilter::station($stations, $station, $defaultStationUid);
         $data = $this->statisticsViewData->forPlugin($stationUid, $stations, $this->settings);
         if ($data['statistics'] || $data['showStationYearOverview'] || $data['showMonthlyChart']) {
             $this->registerStatisticsAssets($data['statistics']);
@@ -366,8 +349,7 @@ class EventController extends ActionController
         );
 
         $defaultStationUid = (int)($this->settings['defaultStation'] ?? 0);
-        $selectedStationUid = $this->normalizeRecordUid($station);
-        $activeStationUid = $station === null || $station === '' ? $defaultStationUid : $selectedStationUid;
+        $activeStationUid = EventFilter::station($event->getStations(), $station, $defaultStationUid);
 
         $item = $this->numbers->items([$event], $activeStationUid)[0];
         $displayNumber = $item['number'];
@@ -548,32 +530,6 @@ class EventController extends ActionController
 
         if ($value === null || $value === '' || $value === '0' || $value === 0) {
             return null;
-        }
-
-        return (int)$value;
-    }
-
-    /**
-     * Normalisiert eine Datensatz-UID aus Request/FlexForm
-     */
-    protected function normalizeRecordUid($value): int
-    {
-        if (is_array($value)) {
-            $value = $value[0] ?? null;
-        }
-
-        if (is_string($value) && strpos($value, ',') !== false) {
-            $parts = explode(',', $value);
-            $value = $parts[0] ?? null;
-        }
-
-        if (is_string($value) && strpos($value, '_') !== false) {
-            $parts = explode('_', $value);
-            $value = end($parts);
-        }
-
-        if ($value === null || $value === '' || $value === '0' || $value === 0) {
-            return 0;
         }
 
         return (int)$value;

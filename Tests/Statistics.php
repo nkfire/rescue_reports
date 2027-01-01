@@ -39,6 +39,13 @@ if ((new \TYPO3\CMS\Core\Information\Typo3Version())->getMajorVersion() === 14) 
     }
 }
 
+foreach (['event', 'type', 'category'] as $model) {
+    $GLOBALS['TCA']['tx_rescuereports_domain_model_' . $model]['ctrl'] = [
+        'delete' => 'deleted',
+        'enablecolumns' => ['disabled' => 'hidden'],
+    ];
+}
+
 $events = new class extends EventRepository {
     public function __construct() {}
     public function createQuery() { return $this; }
@@ -50,8 +57,8 @@ $service = new StatisticsViewData($events, $stations);
 foreach ([
     'CREATE TABLE tx_rescuereports_domain_model_event(uid INTEGER PRIMARY KEY,pid int,start datetime,end datetime,title text,enable_keyword_escalation int,hidden int,deleted int)',
     'CREATE TABLE tx_rescuereports_domain_model_type(uid INTEGER PRIMARY KEY,title text,category int,deleted int,hidden int)',
-    'CREATE TABLE tx_rescuereports_domain_model_category(uid INTEGER PRIMARY KEY,title text,color text)',
-    "INSERT INTO tx_rescuereports_domain_model_category VALUES (1,'TH','#119911'),(2,'Brand','#aa0000')",
+    'CREATE TABLE tx_rescuereports_domain_model_category(uid INTEGER PRIMARY KEY,title text,color text,hidden int DEFAULT 0,deleted int DEFAULT 0)',
+    "INSERT INTO tx_rescuereports_domain_model_category (uid,title,color) VALUES (1,'TH','#119911'),(2,'Brand','#aa0000')",
     "INSERT INTO tx_rescuereports_domain_model_type VALUES (1,'Hilfe',1,0,0),(2,'Feuer',2,0,0)",
 ] as $sql) {
     $db->executeStatement($sql);
@@ -98,4 +105,41 @@ $disabled = $service->forPlugin(0, [], ['showMonthlyChart' => false, 'showCatego
 if ($disabled['statistics'] !== [] || $disabled['stationYearOverview'] !== []) {
     throw new \RuntimeException('Disabled statistics must stay empty');
 }
-echo "Annual statistics passed\n";
+
+// Exercise the database selection before Extbase hydrates the list, cards and feed.
+foreach (['number text', 'location text', 'description text', 'disable_detail int DEFAULT 0'] as $column) {
+    $db->executeStatement("ALTER TABLE tx_rescuereports_domain_model_event ADD COLUMN $column");
+}
+$db->executeStatement("UPDATE tx_rescuereports_domain_model_event SET disable_detail = 1, description = 'Berichtstext' WHERE uid = 4");
+$selection = new \ReflectionMethod(EventRepository::class, 'matchingIds');
+$ids = static fn(string $term, bool $requireDetails = false): array =>
+    $selection->invoke($events, 0, '2026-01-01', '2026-12-31', $term, 0, $requireDetails);
+if ($ids('') !== [4, 3] || $ids('', true) !== [3] || $ids('Berichtstext') !== [] || $ids('Last') !== [4]) {
+    throw new \RuntimeException('List and detail visibility mismatch');
+}
+if ($ids('Feuer') !== [3] || $ids('Hilfe') !== [4, 3]) {
+    throw new \RuntimeException('Visible terms missing from search');
+}
+foreach (['hidden', 'deleted'] as $flag) {
+    $db->executeStatement("UPDATE tx_rescuereports_domain_model_type SET $flag = 1 WHERE uid = 2");
+    $stats = $events->getStatisticsForYear(2026)[2026];
+    if ($ids('Feuer') !== [] || $ids('First') !== [3] || $stats['total'] !== 2
+        || array_column($stats['categories'], 'title') !== ['TH']) {
+        throw new \RuntimeException("Unexpected fallback for $flag escalation");
+    }
+    $db->executeStatement("UPDATE tx_rescuereports_domain_model_type SET $flag = 0 WHERE uid = 2");
+    $db->executeStatement("UPDATE tx_rescuereports_domain_model_type SET $flag = 1 WHERE uid = 1");
+    $stats = $events->getStatisticsForYear(2026)[2026];
+    if ($ids('Hilfe') !== [] || $ids('Feuer') !== [3] || $stats['total'] !== 2
+        || !in_array('Brand', array_column($stats['categories'], 'title'), true)) {
+        throw new \RuntimeException("Unexpected fallback for $flag base type");
+    }
+    $db->executeStatement("UPDATE tx_rescuereports_domain_model_type SET $flag = 0 WHERE uid = 1");
+    $db->executeStatement("UPDATE tx_rescuereports_domain_model_category SET $flag = 1");
+    $stats = $events->getStatisticsForYear(2026)[2026];
+    if ($stats['total'] !== 2 || array_column($stats['categories'], 'uid') !== [0]) {
+        throw new \RuntimeException("Unexpected fallback for $flag categories");
+    }
+    $db->executeStatement("UPDATE tx_rescuereports_domain_model_category SET $flag = 0");
+}
+echo "Annual statistics and visibility passed\n";
