@@ -377,7 +377,7 @@ Alle `Event`-Objekte enthalten folgende Eigenschaften:
 **Verwendete Event-Properties in RSS:**
 - `title` – RSS Item-Titel
 - `start` – Publikationsdatum (pubDate)
-- `description` – RSS Item-Beschreibung (HTML wird mit `<![CDATA[...]]>` eingebunden)
+- `description` – RSS Item-Beschreibung (Fluid maskiert den HTML-Text für XML. Nach dem Einlesen des Feeds bleibt die HTML-Formatierung erhalten)
 - `uid` – Event-Eindeutigkeit
 
 ---
@@ -446,7 +446,7 @@ Die Detailansicht verwendet **Owl Carousel** (jQuery-basiert) als Slider. Ein Kl
 
 ## Karte (OpenStreetMap)
 
-Die Kartensoftware wird bei Bedarf lokal geladen. Kartenkacheln kommen von OpenStreetMap. Auf der Liste werden nur Einsätze mit Koordinaten und freigegebener Detailseite markiert.
+Die Kartensoftware wird bei Bedarf lokal geladen. Kartenkacheln kommen von OpenStreetMap. Liste und Detailansicht zeigen nur freigegebene Einsätze mit vollständigen Koordinaten im gültigen Bereich (Breite ±90°, Länge ±180°). Eine einzelne Null ist gültig. Das Paar (0, 0) bleibt wie bisher ausgeblendet. Gibt es keine sichtbaren Marker, lädt die Einsatzliste keine Karte.
 
 Position (ober-/unterhalb der Liste) und Höhe/Zoomstufe sind über FlexForm konfigurierbar.
 

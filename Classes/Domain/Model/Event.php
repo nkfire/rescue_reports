@@ -159,7 +159,15 @@ class Event extends AbstractEntity
 
     public function hasCoordinates(): bool
     {
-        return $this->latitude !== null && $this->longitude !== null;
+        return $this->latitude !== null && abs($this->latitude) <= 90
+            && $this->longitude !== null && abs($this->longitude) <= 180;
+    }
+
+    /** Keep the legacy empty pair (0, 0) off public maps. */
+    public function isMapVisible(): bool
+    {
+        return !$this->isDisableDetail() && $this->hasCoordinates()
+            && ($this->latitude !== 0.0 || $this->longitude !== 0.0);
     }
 
     /** @return ObjectStorage<Vehicle> */

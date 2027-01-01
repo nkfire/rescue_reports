@@ -102,9 +102,6 @@ class EventController extends ActionController
         $enableDateFilter    = (bool)($this->settings['enableDateFilter'] ?? false);
         $showStationFilter   = (bool)($this->settings['showStationFilter'] ?? true);
         $showMapView         = (bool)($this->settings['showMapView'] ?? false);
-        if ($showMapView && !$cards) {
-            $this->registerMap();
-        }
         $mapPosition         = (string)($this->settings['mapPosition'] ?? 'below');
         $selectedYear = EventFilter::selectedYear($this->settings['yearFilterDefault'] ?? 'all', $year);
         $hasExplicitDateFilter = $enableDateFilter && ($dateFrom || $dateTo);
@@ -179,6 +176,16 @@ class EventController extends ActionController
         }
 
         $eventItems = $cards ? [] : $this->numbers->items($events, $activeStationUid);
+        if ($showMapView && !$cards) {
+            $showMapView = false;
+            foreach ($eventItems as $item) {
+                if ($item['event']->isMapVisible()) {
+                    $showMapView = true;
+                    $this->registerMap();
+                    break;
+                }
+            }
+        }
         $hasSearchQuery = $enableSearch && ($submittedSearchWord !== '' || $hasExplicitDateFilter);
         $searchResultContext = '';
         if ($submittedSearchWord !== '') {
@@ -356,7 +363,7 @@ class EventController extends ActionController
         $displayPlainNumber = $item['plainNumber'];
         $displayStationName = $item['stationName'];
 
-        if ($event->hasCoordinates() && $templateVariant === 'bootstrap') {
+        if ($event->isMapVisible() && $templateVariant === 'bootstrap') {
             $this->registerMap();
         }
         $assetCollector = GeneralUtility::makeInstance(\TYPO3\CMS\Core\Page\AssetCollector::class);

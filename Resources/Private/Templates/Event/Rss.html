@@ -18,7 +18,7 @@
             </f:if>
             <pubDate><f:format.date format="D, d M Y H:i:s O">{event.start}</f:format.date></pubDate>
             <f:if condition="{event.description}">
-                <description><![CDATA[{event.description -> f:format.raw()}]]></description>
+                <description>{event.description}</description>
             </f:if>
         </item>
     </f:for>
