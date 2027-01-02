@@ -4,6 +4,9 @@ declare(strict_types=1);
 namespace nkfire\RescueReports\Domain\Repository;
 
 use nkfire\RescueReports\Compatibility\Database;
+use nkfire\RescueReports\Domain\Model\Event;
+use nkfire\RescueReports\Domain\Model\Station;
+use nkfire\RescueReports\Domain\Model\Type;
 use nkfire\RescueReports\Service\ChartBuilder;
 use nkfire\RescueReports\Service\StatisticsService;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
@@ -13,8 +16,10 @@ use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Extbase\Persistence\ObjectStorage;
 use TYPO3\CMS\Extbase\Persistence\QueryInterface;
 use TYPO3\CMS\Extbase\Persistence\QueryResultInterface;
 use TYPO3\CMS\Extbase\Persistence\Repository;
@@ -126,6 +131,90 @@ class EventRepository extends Repository
         $uids = $this->matchingIds($stationUid, $dateFrom, $dateTo, '', $limit, $excludeDisabledDetail);
 
         return $this->findByUids($uids);
+    }
+
+    /**
+     * Load stations and keywords of all listed events together instead of once per event.
+     * Translations and workspace previews keep the regular lazy loading with its overlays.
+     *
+     * @param iterable<Event> $events
+     */
+    public function preloadRelations(iterable $events): void
+    {
+        $context = GeneralUtility::makeInstance(Context::class);
+        if ((int)$context->getPropertyFromAspect('workspace', 'id', 0) > 0
+            || (int)$context->getPropertyFromAspect('language', 'id', 0) > 0
+        ) {
+            return;
+        }
+        $byUid = [];
+        foreach ($events as $event) {
+            if ($event instanceof Event && (int)$event->_getProperty('_languageUid') <= 0) {
+                $byUid[(int)$event->getUid()] = $event;
+            }
+        }
+        if (count($byUid) < 2) {
+            return;
+        }
+
+        $relations = [
+            'stations' => ['tx_rescuereports_event_station_mm', Station::class],
+            'types' => ['tx_rescuereports_event_type_mm', Type::class],
+            'keywordEscalation' => ['tx_rescuereports_event_keyword_escalation_mm', Type::class],
+        ];
+        $related = $needed = [];
+        foreach ($relations as $property => [$table, $class]) {
+            $related[$property] = $this->relatedIds($table, array_keys($byUid));
+            foreach ($related[$property] as $ids) {
+                $needed[$class] = ($needed[$class] ?? []) + array_flip($ids);
+            }
+        }
+        $objects = [];
+        foreach ($needed as $class => $ids) {
+            foreach ($this->findRelated($class, array_keys($ids)) as $object) {
+                $objects[$class][(int)$object->getUid()] = $object;
+            }
+        }
+        foreach ($byUid as $eventUid => $event) {
+            foreach ($relations as $property => [, $class]) {
+                $storage = new ObjectStorage();
+                foreach ($related[$property][$eventUid] ?? [] as $uid) {
+                    // Hidden or deleted records are missing here, as with regular loading.
+                    if (isset($objects[$class][$uid])) {
+                        $storage->attach($objects[$class][$uid]);
+                    }
+                }
+                $storage->_memorizeCleanState();
+                $event->_setProperty($property, $storage);
+                $event->_memorizeCleanState($property);
+            }
+        }
+    }
+
+    /** Related records may live in another folder, as with regular loading. */
+    protected function findRelated(string $class, array $uids): iterable
+    {
+        $query = $this->persistenceManager->createQueryForType($class);
+        $query->getQuerySettings()->setRespectStoragePage(false);
+        $query->getQuerySettings()->setRespectSysLanguage(false);
+        $query->matching($query->in('uid', $uids));
+        return $query->execute();
+    }
+
+    /** @return array<int,int[]> related UIDs by event UID in the order set in the backend */
+    private function relatedIds(string $table, array $eventUids): array
+    {
+        $qb = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable($table);
+        $rows = $qb->select('uid_local', 'uid_foreign')
+            ->from($table)
+            ->where($qb->expr()->in('uid_local', $qb->createNamedParameter($eventUids, Database::integerArray())))
+            ->orderBy('sorting', 'ASC')
+            ->executeQuery();
+        $ids = [];
+        foreach (Database::rows($rows) as $row) {
+            $ids[(int)$row['uid_local']][] = (int)$row['uid_foreign'];
+        }
+        return $ids;
     }
 
     /**

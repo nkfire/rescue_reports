@@ -13,6 +13,8 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 
 ### Performance und Wartung
 
+- Liste und Cards laden Ortswehren, Einsatzarten und Stichworterhöhungen gesammelt statt einzeln je Einsatz. Fahrzeuge und Bilder werden nur noch geladen, wenn eine Ansicht sie verwendet. Das beschleunigt Filter, Suche und den ersten Aufruf nach einer Änderung. Ausgabe und Datenbankschema bleiben gleich.
+
 - Die Einsatzliste nutzt den TYPO3-Seitencache. Filter und Suche laufen weiterhin dynamisch. Detailseiten bleiben auch mit Ortswehr im Link im Seitencache. Änderungen über den DataHandler aktualisieren die betroffenen Ansichten über Tabellen-Tags. Nach dem Update Systemcaches und Autoload erneuern.
 
 - Bei einem ausgewählten Jahr laden Liste und Cards für die Statistik nur das gewählte Kalenderjahr und das Vergleichsjahr. Einsatztitel werden nur für den längsten oder kürzesten Einsatz benötigt.

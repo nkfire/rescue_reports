@@ -17,25 +17,42 @@ class Event extends AbstractEntity
     protected ?float $latitude = null;
     protected ?float $longitude = null;
 
-    /**
-    * @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Vehicle>
-    */
-    protected ObjectStorage $vehicles;
+    // TYPO3 11 to 13 read the Lazy annotation, TYPO3 14 only this attribute. Never add Annotation\ORM\Lazy
+    // as an attribute as well: TYPO3 12 and 13 would count it twice and treat the property as transient.
 
+    /**
+     * @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Vehicle>
+     * @TYPO3\CMS\Extbase\Annotation\ORM\Lazy
+     */
+    #[\TYPO3\CMS\Extbase\Attribute\ORM\Lazy]
+    protected ObjectStorage $vehicles;
 
     /**
      * @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Station>
      * @TYPO3\CMS\Extbase\Annotation\ORM\Lazy
      */
+    #[\TYPO3\CMS\Extbase\Attribute\ORM\Lazy]
     protected ObjectStorage $stations;
 
-    /** @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\TYPO3\CMS\Extbase\Domain\Model\FileReference> */
+    /**
+     * @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\TYPO3\CMS\Extbase\Domain\Model\FileReference>
+     * @TYPO3\CMS\Extbase\Annotation\ORM\Lazy
+     */
+    #[\TYPO3\CMS\Extbase\Attribute\ORM\Lazy]
     protected ObjectStorage $images;
 
-    /** @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Type> */
+    /**
+     * @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Type>
+     * @TYPO3\CMS\Extbase\Annotation\ORM\Lazy
+     */
+    #[\TYPO3\CMS\Extbase\Attribute\ORM\Lazy]
     protected ObjectStorage $types;
 
-    /** @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Type> */
+    /**
+     * @var \TYPO3\CMS\Extbase\Persistence\ObjectStorage<\nkfire\RescueReports\Domain\Model\Type>
+     * @TYPO3\CMS\Extbase\Annotation\ORM\Lazy
+     */
+    #[\TYPO3\CMS\Extbase\Attribute\ORM\Lazy]
     protected ObjectStorage $keywordEscalation;
 
     protected bool $enableKeywordEscalation = false;

@@ -17,6 +17,7 @@ class Station extends AbstractEntity
      * @TYPO3\CMS\Extbase\Annotation\ORM\Cascade("remove")
      * @TYPO3\CMS\Extbase\Annotation\ORM\Lazy
      */
+    #[\TYPO3\CMS\Extbase\Attribute\ORM\Lazy]
     protected ObjectStorage $vehicles;
 
     public function __construct()

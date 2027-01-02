@@ -183,6 +183,13 @@ class EventController extends ActionController
             }
         }
 
+        $this->eventRepository->preloadRelations($events);
+        if ($cards) {
+            // Every card shows its image. Loading it now avoids a separate count query in the template.
+            foreach ($events as $event) {
+                $event->getImages()->toArray();
+            }
+        }
         $eventItems = $cards ? [] : $this->numbers->items($events, $activeStationUid);
         if ($showMapView && !$cards) {
             $showMapView = false;
