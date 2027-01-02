@@ -51,6 +51,11 @@ $key = 'tx_rescuereports_eventlist';
 foreach ([
     ['GET', [], true],
     ['GET', [$key => ['action' => 'show', 'event' => 17]], true],
+    ['GET', [$key => ['action' => 'show', 'event' => 17, 'station' => '0']], true],
+    ['GET', [$key => ['action' => 'show', 'event' => 17, 'station' => '3']], true],
+    ['GET', [$key => ['action' => 'show', 'event' => 17, 'year' => '2025']], false],
+    ['GET', [$key => ['action' => 'list', 'station' => '3']], false],
+    ['POST', [$key => ['action' => 'show', 'station' => '3']], false],
     ['GET', [$key => ['station' => '0']], false],
     ['GET', [$key => ['searchWord' => 'Test']], false],
     ['POST', [$key => ['year' => '2025']], false],

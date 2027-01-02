@@ -36,6 +36,11 @@ final class ListFilterCache implements MiddlewareInterface
             return true;
         }
         $values = $request->getQueryParams()[self::PLUGIN] ?? null;
-        return is_array($values) && array_intersect(self::FILTERS, array_keys($values)) !== [];
+        if (!is_array($values)) {
+            return false;
+        }
+        // Detail links carry the selected station, mostly 0. It is part of the cache identifier and no list filter.
+        $filters = ($values['action'] ?? '') === 'show' ? array_diff(self::FILTERS, ['station']) : self::FILTERS;
+        return array_intersect($filters, array_keys($values)) !== [];
     }
 }
