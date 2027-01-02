@@ -209,6 +209,7 @@ class EventRepository extends Repository
             ->from($table)
             ->where($qb->expr()->in('uid_local', $qb->createNamedParameter($eventUids, Database::integerArray())))
             ->orderBy('sorting', 'ASC')
+            ->addOrderBy('uid_foreign', 'ASC')
             ->executeQuery();
         $ids = [];
         foreach (Database::rows($rows) as $row) {
@@ -740,7 +741,11 @@ class EventRepository extends Repository
             'keyword_cat.title AS keyword_cat_title',
             'keyword_cat.color AS keyword_cat_color'
         )
-            ->addSelectLiteral($yearSql . ' AS year')
+            ->addSelectLiteral(
+                $yearSql . ' AS year',
+                'CASE WHEN type_t.uid IS NULL THEN 1 ELSE 0 END AS type_missing',
+                'CASE WHEN keyword_t.uid IS NULL THEN 1 ELSE 0 END AS keyword_missing'
+            )
             ->from('tx_rescuereports_domain_model_event', 'e')
             ->leftJoin('e', 'tx_rescuereports_event_type_mm', 'tmm', 'e.uid = tmm.uid_local')
             ->leftJoin('tmm', 'tx_rescuereports_domain_model_type', 'type_t', 'tmm.uid_foreign = type_t.uid AND type_t.hidden = 0 AND type_t.deleted = 0')
@@ -755,7 +760,15 @@ class EventRepository extends Repository
                 $qb->expr()->isNotNull('e.start')
             )
             ->orderBy('year', 'DESC')
-            ->addOrderBy('e.uid', 'DESC');
+            ->addOrderBy('e.uid', 'DESC')
+            // The statistics count the first row of each event. Imports may assign several keywords,
+            // so prefer the first visible one in stored order, as the incident list does.
+            ->addOrderBy('type_missing', 'ASC')
+            ->addOrderBy('tmm.sorting', 'ASC')
+            ->addOrderBy('tmm.uid_foreign', 'ASC')
+            ->addOrderBy('keyword_missing', 'ASC')
+            ->addOrderBy('kmm.sorting', 'ASC')
+            ->addOrderBy('kmm.uid_foreign', 'ASC');
 
         if ($includeTitle) {
             $qb->addSelect('e.title');

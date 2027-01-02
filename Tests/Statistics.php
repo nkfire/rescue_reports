@@ -50,6 +50,9 @@ $db->executeStatement("INSERT INTO tx_rescuereports_domain_model_event VALUES
 $db->executeStatement('INSERT INTO tx_rescuereports_event_type_mm VALUES (1,1),(2,1),(3,1),(4,1),(5,1),(6,1),(7,1),(8,1)');
 $db->executeStatement('INSERT INTO tx_rescuereports_event_keyword_escalation_mm VALUES (3,2)');
 $db->executeStatement('INSERT INTO tx_rescuereports_event_station_mm VALUES (2,7),(3,7),(4,8)');
+foreach (['type', 'keyword_escalation', 'station'] as $name) {
+    $db->executeStatement("ALTER TABLE tx_rescuereports_event_{$name}_mm ADD COLUMN sorting int DEFAULT 0");
+}
 
 foreach ([0, 7, 999] as $station) {
     foreach ([[false, false], [true, false], [false, true], [true, true]] as [$longest, $shortest]) {
@@ -112,5 +115,21 @@ foreach (['hidden', 'deleted'] as $flag) {
         throw new \RuntimeException("Unexpected fallback for $flag categories");
     }
     $db->executeStatement("UPDATE tx_rescuereports_domain_model_category SET $flag = 0");
+}
+
+// Imports can assign several keywords. Count the first visible one in stored order, independent of row order.
+$category = static fn(): array =>
+    array_column(array_filter($events->getStatisticsForYear(2027)[2027]['categories'], static fn($row) => $row['count'] === 1), 'title');
+foreach ([
+    'sorting' => ['(5,1,2),(5,2,1)', 'Brand'],
+    'reversed' => ['(5,2,1),(5,1,2)', 'Brand'],
+    'equal sorting' => ['(5,2,0),(5,1,0)', 'TH'],
+    'missing record first' => ['(5,99,0),(5,2,1),(5,1,2)', 'Brand'],
+] as $case => [$rows, $expected]) {
+    $db->executeStatement('DELETE FROM tx_rescuereports_event_type_mm WHERE uid_local = 5');
+    $db->executeStatement("INSERT INTO tx_rescuereports_event_type_mm (uid_local,uid_foreign,sorting) VALUES $rows");
+    if ($events->getStatisticsForYear(2027)[2027]['total'] !== 1 || $category() !== [$expected]) {
+        throw new \RuntimeException("Unexpected category for several keywords: $case");
+    }
 }
 echo "Annual statistics and visibility passed\n";

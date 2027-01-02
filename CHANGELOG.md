@@ -30,6 +30,8 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 - Die RSS-Beschreibung bleibt auch bei enthaltenem `]]>` als XML lesbar.
 - Karten in Liste und Detailansicht prüfen dieselben Koordinatengrenzen. Bei leerer Markerliste entfällt die Karte.
 
+- Sind einem Einsatz durch einen Import mehrere Einsatzarten zugeordnet, zählt die Jahresstatistik immer die erste sichtbare in der gespeicherten Reihenfolge. Bisher konnte die Zuordnung zwischen Aufrufen wechseln.
+
 - Ungültige Filterwerte behalten die voreingestellte Ortswehr und das voreingestellte Jahr bei. „Alle“ lässt sich weiterhin ausdrücklich auswählen.
 - Suche und Jahresstatistik berücksichtigen nur sichtbare Stichworte und Kategorien. Ein sichtbarer Einsatz zählt auch dann, wenn eine zugehörige Bezeichnung ausgeblendet oder gelöscht wurde.
 
