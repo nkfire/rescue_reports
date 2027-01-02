@@ -28,7 +28,7 @@ require_once ExtensionManagementUtility::extPath('rescue_reports') . 'Resources/
     ');
 
     foreach ([
-        'Eventlist' => ['list,show', 'list'],
+        'Eventlist' => ['list,show', ''],
         'Statistics' => ['statistics', 'statistics'],
         'Sidebar' => ['list', ''],
         'Cards' => ['cards', ''],

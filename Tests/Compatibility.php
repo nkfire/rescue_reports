@@ -92,6 +92,9 @@ foreach ([11, 12, 13, 14] as $version) {
     $calls = RegistrationDouble::$calls;
     verify(count($calls['configurePlugin']) === 5 && count($calls['registerPlugin']) === 5, 'plugins');
     foreach ($calls['configurePlugin'] as $args) {
+        $actions = array_values($args[2]);
+        verify(count($actions) === 1 && is_string($actions[0]), 'controller actions');
+        verify(array_values($args[3]) === ($args[1] === 'Statistics' ? ['statistics'] : []), 'plugin caching');
         verify(($args[4] ?? 'list_type') === ($legacy ? 'list_type' : 'CType'), 'plugin type');
     }
     $forms = $version === 14 ? array_column($calls['registerPlugin'], 'flexForm')

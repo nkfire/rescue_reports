@@ -9,6 +9,7 @@ use nkfire\RescueReports\Utility\CompactListBuilder;
 use Psr\Http\Message\ResponseInterface;
 use TYPO3\CMS\Extbase\Mvc\Controller\ActionController;
 use nkfire\RescueReports\Service\EventFilter;
+use nkfire\RescueReports\Service\PageCache;
 use nkfire\RescueReports\Service\StatisticsViewData;
 use nkfire\RescueReports\Service\EventNumberService;
 use nkfire\RescueReports\Service\VehicleGroupingService;
@@ -44,6 +45,9 @@ class EventController extends ActionController
      */
     public function processRequest(RequestInterface $request): ResponseInterface
     {
+        if ($request->getControllerActionName() !== 'statistics') {
+            PageCache::register($request);
+        }
         try {
             return parent::processRequest($request);
         } catch (TargetNotFoundException $exception) {

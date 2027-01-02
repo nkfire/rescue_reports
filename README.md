@@ -49,6 +49,14 @@ Hauptansicht mit Listenansicht und Detailansicht der Einsätze.
 
 **Aktionen:** `list`, `show`
 
+#### Seitencache
+
+TYPO3 kann den normalen Seitenaufruf der Einsatzliste zwischenspeichern. Nach dem Leeren des Caches oder einer Änderung baut der erste Aufruf die Seite neu auf. Die Filterformulare und die Suche verwenden weiterhin POST. Die Middleware nimmt diese Anfragen sowie direkte GET-Filter mit dem Standardpräfix `tx_rescuereports_eventlist` vor dem Cache-Zugriff aus. Wer den Plugin-Namespace individuell überschreibt, muss die Erkennung entsprechend anpassen. Die separate Statistik bleibt dynamisch.
+
+Beim Speichern über den TYPO3 DataHandler werden die betroffenen Tabellennamen als Cache-Tags ausgewertet. Das erfasst auch Einsätze aus anderen Speicherordnern und leere Listen. Änderungen können dadurch mehrere Einsatzseiten gleichzeitig erneuern. Bei direktem SQL-Import den Seitencache selbst leeren. Die Gültigkeit einer gespeicherten Jahresansicht endet spätestens zum Jahreswechsel.
+
+Nach dem Update Systemcaches einschließlich Middleware-Konfiguration und DI-Container erneuern. Im klassischen Betrieb von TYPO3 11 im Install Tool **Flush cache**, **Dump autoload**, **Flush cache** ausführen. Für einen Zeitvergleich die gleiche Seite ohne Backend-Anmeldung und ohne Filter mehrfach normal aufrufen. Den ersten Aufruf getrennt bewerten.
+
 #### FlexForm-Einstellungen
 
 | Einstellung | Beschreibung | Standard |
