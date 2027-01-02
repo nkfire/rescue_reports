@@ -111,7 +111,7 @@ class EventController extends ActionController
         $showStationFilter   = (bool)($this->settings['showStationFilter'] ?? true);
         $showMapView         = (bool)($this->settings['showMapView'] ?? false);
         $mapPosition         = (string)($this->settings['mapPosition'] ?? 'below');
-        $selectedYear = EventFilter::selectedYear($this->settings['yearFilterDefault'] ?? 'all', $year);
+        $selectedYear = EventFilter::selectedYear($this->settings['yearFilterDefault'] ?? 'all', $year, $enableYearFilter);
         $hasExplicitDateFilter = $enableDateFilter && ($dateFrom || $dateTo);
         $submittedSearchWord = $enableSearch ? trim((string)$searchWord) : '';
         $searchDateRange = EventFilter::searchDate($submittedSearchWord);
@@ -137,7 +137,7 @@ class EventController extends ActionController
 
         $defaultStationUid = (int)($this->settings['defaultStation'] ?? 0);
         $stations = $this->stationRepository->findPrimaryBrigadeStations();
-        $activeStationUid = EventFilter::station($stations, $station, $defaultStationUid);
+        $activeStationUid = EventFilter::station($stations, $station, $defaultStationUid, $showStationFilter);
         $activeStationName = '';
         if ($activeStationUid > 0) {
             $activeStation = $this->stationRepository->findByUid($activeStationUid);

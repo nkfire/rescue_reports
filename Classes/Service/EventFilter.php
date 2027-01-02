@@ -5,11 +5,14 @@ namespace nkfire\RescueReports\Service;
 
 final class EventFilter
 {
-    /** Only an explicit zero clears the configured station. A preset can be excluded from the dropdown. */
-    public static function station(iterable $stations, ?string $requested, int $preset): int
+    /**
+     * Only an explicit zero clears the configured station. A preset can be excluded from the dropdown.
+     * Without a dropdown nobody can choose "all", so a zero from an old reset link keeps the preset.
+     */
+    public static function station(iterable $stations, ?string $requested, int $preset, bool $selectable = true): int
     {
         if ($requested === '0') {
-            return 0;
+            return $selectable ? 0 : $preset;
         }
         if ($requested === null || !preg_match('/^[1-9][0-9]*$/D', $requested)) {
             return $preset;
@@ -22,10 +25,10 @@ final class EventFilter
         return $preset;
     }
 
-    /** A submitted 0 explicitly selects all years, even after a fixed preset. */
-    public static function selectedYear(int|string $preset, ?string $requested): int
+    /** A submitted 0 explicitly selects all years, even after a fixed preset, if the year can be chosen. */
+    public static function selectedYear(int|string $preset, ?string $requested, bool $selectable = true): int
     {
-        if ($requested === '0') {
+        if ($requested === '0' && $selectable) {
             return 0;
         }
         if ($requested !== null && preg_match('/^[1-9][0-9]{3}$/D', $requested)) {

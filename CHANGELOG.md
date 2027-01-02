@@ -32,6 +32,8 @@ Führt 1.3.0 (TYPO3 12–14) und rescue_reports_v11 0.13.1 (TYPO3 11.5) in einer
 
 - Sind einem Einsatz durch einen Import mehrere Einsatzarten zugeordnet, zählt die Jahresstatistik immer die erste sichtbare in der gespeicherten Reihenfolge. Bisher konnte die Zuordnung zwischen Aufrufen wechseln.
 
+- „Reset“ in der Einsatzliste kehrt zu den Einstellungen des Plugins zurück. Bisher wurden die fest eingestellte Ortswehr und das Jahr aufgehoben, dadurch erschienen alle Ortswehren mit anderen Einsatznummern. Alte Reset-Adressen behalten die Voreinstellung, wenn die jeweilige Auswahl ausgeblendet ist.
+
 - Ungültige Filterwerte behalten die voreingestellte Ortswehr und das voreingestellte Jahr bei. „Alle“ lässt sich weiterhin ausdrücklich auswählen.
 - Suche und Jahresstatistik berücksichtigen nur sichtbare Stichworte und Kategorien. Ein sichtbarer Einsatz zählt auch dann, wenn eine zugehörige Bezeichnung ausgeblendet oder gelöscht wurde.
 

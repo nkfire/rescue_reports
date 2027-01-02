@@ -75,6 +75,14 @@ checkValue(EventFilter::selectedYear('all', null), 0, 'all years');
 checkValue(EventFilter::selectedYear('2026', null), 2026, 'fixed year');
 checkValue(EventFilter::selectedYear(2026, null), 2026, 'integer preset');
 checkValue(EventFilter::selectedYear('2026', '0'), 0, 'explicit all overrides preset');
+checkValue(EventFilter::selectedYear('2026', '0', false), 2026, 'hidden year filter keeps preset');
+checkValue(EventFilter::selectedYear('all', '0', false), 0, 'hidden year filter without preset');
+checkValue(EventFilter::station($stations, '0', 5, false), 5, 'hidden station filter keeps preset');
+checkValue(EventFilter::station($stations, '0', 5), 0, 'explicit all stations overrides preset');
+foreach (['', 'Legacy11/'] as $folder) {
+    $template = (string)file_get_contents(dirname(__DIR__) . "/Resources/Private/{$folder}Templates/Event/List.html");
+    checkValue(preg_match_all('~<f:link\.page class="[^"]+">Reset</f:link\.page>~', $template), 2, 'reset returns to plugin settings');
+}
 checkValue(EventFilter::selectedYear('2026', '2025'), 2025, 'frontend selection wins');
 checkValue(EventFilter::selectedYear('2026', '2026x'), 2026, 'invalid year keeps preset');
 checkValue(EventFilter::selectedYear('current', ''), (int)date('Y'), 'empty input keeps dynamic year');
